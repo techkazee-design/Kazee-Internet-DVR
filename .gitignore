@@ -23,7 +23,7 @@ recordings/
 
 # ── Node / Frontend ───────────────────────────────────────────────────────────
 frontend/node_modules/
-frontend/dist/
+# frontend/dist/ is intentionally NOT ignored so Railway can serve it directly
 
 # ── Environment & secrets ─────────────────────────────────────────────────────
 .env
