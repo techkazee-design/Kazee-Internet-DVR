@@ -7,13 +7,14 @@ Download handler that wraps yt-dlp.
 
 import asyncio
 import logging
+import os
 import shutil
 from pathlib import Path
 from typing import Any
 
 import yt_dlp
 
-from config import DOWNLOAD_DIR, YTDLP_OUTPUT_TEMPLATE, COOKIES_FILE
+from config import DOWNLOAD_DIR, YTDLP_OUTPUT_TEMPLATE
 
 logger = logging.getLogger(__name__)
 
@@ -90,9 +91,18 @@ def _build_ydl_opts(
     }
 
     # Pass cookies if file exists — bypasses YouTube bot detection on servers
-    if Path(COOKIES_FILE).exists():
-        opts["cookiefile"] = COOKIES_FILE
-        logger.info("Using cookies from: %s", COOKIES_FILE)
+    cookies_path = os.getenv("DVR_COOKIES_FILE", "")
+    if not cookies_path:
+        # Try generating from hardcoded data
+        try:
+            from generate_cookies import write_cookies
+            cookies_path = write_cookies("/tmp/cookies.txt")
+            os.environ["DVR_COOKIES_FILE"] = cookies_path
+        except Exception as e:
+            logger.warning("Could not generate cookies: %s", e)
+    if cookies_path and Path(cookies_path).exists():
+        opts["cookiefile"] = cookies_path
+        logger.info("Using cookies from: %s", cookies_path)
 
     if HAS_FFMPEG:
         ffmpeg_dir = str(Path(FFMPEG_PATH).parent)

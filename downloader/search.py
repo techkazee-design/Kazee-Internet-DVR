@@ -4,10 +4,10 @@ Search hub — fetches results from YouTube/SoundCloud using yt-dlp.
 
 import asyncio
 import logging
+import os
 from pathlib import Path
 
 import yt_dlp
-from config import COOKIES_FILE
 
 logger = logging.getLogger(__name__)
 
@@ -33,13 +33,22 @@ def _search_sync(query: str, source: str = "youtube", count: int = DEFAULT_COUNT
         "noplaylist": False,
     }
 
-    # Always use cookies if available
-    cookies_path = Path(COOKIES_FILE)
-    if cookies_path.exists():
-        opts["cookiefile"] = str(cookies_path)
+    # Get cookies path — generate fresh if needed
+    cookies_path = os.getenv("DVR_COOKIES_FILE", "")
+    if not cookies_path:
+        try:
+            from generate_cookies import write_cookies
+            cookies_path = write_cookies("/tmp/cookies.txt")
+            os.environ["DVR_COOKIES_FILE"] = cookies_path
+            logger.info("Generated cookies at %s", cookies_path)
+        except Exception as e:
+            logger.warning("Could not generate cookies: %s", e)
+
+    if cookies_path and Path(cookies_path).exists():
+        opts["cookiefile"] = cookies_path
         logger.info("Search using cookies from %s", cookies_path)
     else:
-        logger.warning("No cookies file found at %s — YouTube may block search", cookies_path)
+        logger.warning("No cookies available — YouTube may block search")
 
     results = []
     try:
