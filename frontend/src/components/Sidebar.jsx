@@ -6,7 +6,7 @@ const NAV = [
   { to: "/download",icon: "⬇", label: "Direct URL"  },
 ];
 
-export default function Sidebar() {
+export default function Sidebar({ isPremium, onOpenPremium, onDeactivate }) {
   return (
     <aside style={{
       position: "fixed",
@@ -104,20 +104,44 @@ export default function Sidebar() {
 
       {/* ── Bottom badge ── */}
       <div style={{ padding: "0 1.4rem", animation: "fadeUp .5s .35s cubic-bezier(.22,1,.36,1) both" }}>
-        <div style={{
-          background: "linear-gradient(135deg, rgba(124,58,237,0.12), rgba(219,39,119,0.08))",
-          border: "1px solid rgba(124,58,237,0.2)",
-          borderRadius: 10,
-          padding: ".8rem 1rem",
-          animation: "gradBorder 4s ease-in-out infinite",
-        }}>
-          <div style={{ fontSize: ".75rem", fontWeight: 700, color: "var(--text)", marginBottom: ".2rem", display: "flex", alignItems: "center", gap: ".4rem" }}>
-            <span className="pulse-dot" /> Private & Local
+        {isPremium ? (
+          <div style={{
+            background: "linear-gradient(135deg, rgba(124,58,237,0.2), rgba(219,39,119,0.15))",
+            border: "1px solid rgba(124,58,237,0.35)",
+            borderRadius: 10, padding: ".8rem 1rem",
+          }}>
+            <div style={{ fontSize: ".75rem", fontWeight: 700, color: "#c4b5fd", marginBottom: ".2rem", display: "flex", alignItems: "center", gap: ".4rem" }}>
+              👑 Premium Active
+            </div>
+            <div style={{ fontSize: ".68rem", color: "var(--text-muted)", lineHeight: 1.5, marginBottom: ".6rem" }}>
+              4K, 1080p, 320kbps audio unlocked.
+            </div>
+            <button onClick={onDeactivate} style={{ fontSize: ".68rem", color: "var(--text-muted)", background: "none", border: "none", cursor: "pointer", textDecoration: "underline" }}>
+              Deactivate
+            </button>
           </div>
-          <div style={{ fontSize: ".68rem", color: "var(--text-muted)", lineHeight: 1.5 }}>
-            All recordings stored on your device. No cloud, no tracking.
-          </div>
-        </div>
+        ) : (
+          <button
+            onClick={onOpenPremium}
+            style={{
+              width: "100%",
+              background: "linear-gradient(135deg, rgba(124,58,237,0.2), rgba(219,39,119,0.15))",
+              border: "1px solid rgba(124,58,237,0.3)",
+              borderRadius: 10, padding: ".9rem 1rem",
+              cursor: "pointer", textAlign: "left",
+              transition: "all .2s", animation: "gradBorder 4s ease-in-out infinite",
+            }}
+            onMouseEnter={e => e.currentTarget.style.background = "linear-gradient(135deg, rgba(124,58,237,0.3), rgba(219,39,119,0.25))"}
+            onMouseLeave={e => e.currentTarget.style.background = "linear-gradient(135deg, rgba(124,58,237,0.2), rgba(219,39,119,0.15))"}
+          >
+            <div style={{ fontSize: ".78rem", fontWeight: 700, color: "#c4b5fd", marginBottom: ".2rem" }}>
+              👑 Upgrade to Premium
+            </div>
+            <div style={{ fontSize: ".68rem", color: "var(--text-muted)", lineHeight: 1.4 }}>
+              Unlock 4K, 1080p, 320kbps audio & more
+            </div>
+          </button>
+        )}
       </div>
     </aside>
   );

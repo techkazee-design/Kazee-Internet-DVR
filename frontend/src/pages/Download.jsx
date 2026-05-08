@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { usePremiumContext } from "../App";
+import { qualityRequiresPremium, bitrateRequiresPremium } from "../hooks/usePremium";
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const s = {
@@ -55,6 +57,7 @@ const AI_EXAMPLES = [
 ];
 
 export default function Download() {
+  const { isPremium, openPremium } = usePremiumContext();
   const navigate = useNavigate();
   const [mode, setMode] = useState("manual"); // "manual" | "ai"
 
@@ -291,28 +294,54 @@ export default function Download() {
             <div style={s.row2}>
               <div>
                 <label style={s.label}>🎬 Video Quality</label>
-                <select style={s.select} value={quality} onChange={e => setQuality(e.target.value)} disabled={downloading}>
+                <select style={s.select} value={quality} onChange={e => {
+                  const v = e.target.value;
+                  if (qualityRequiresPremium(v) && !isPremium) { openPremium(); return; }
+                  setQuality(v);
+                }} disabled={downloading}>
                   {QUALITY_OPTIONS.map(o => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
+                    <option key={o.value} value={o.value}>
+                      {qualityRequiresPremium(o.value) && !isPremium ? `👑 ${o.label}` : o.label}
+                    </option>
                   ))}
                   {formats?.resolutions?.map(r => (
-                    <option key={`r${r}`} value={String(r)}>{r}p (available)</option>
+                    <option key={`r${r}`} value={String(r)}>
+                      {qualityRequiresPremium(String(r)) && !isPremium ? `👑 ${r}p (available)` : `${r}p (available)`}
+                    </option>
                   ))}
                 </select>
+                {qualityRequiresPremium(quality) && !isPremium && (
+                  <p style={{ ...s.hint, color: "#a78bfa", marginTop: ".3rem" }}>
+                    👑 <button onClick={openPremium} style={{ background: "none", border: "none", color: "#a78bfa", cursor: "pointer", textDecoration: "underline", fontSize: ".78rem" }}>Upgrade to Premium</button> to unlock {quality}p
+                  </p>
+                )}
               </div>
               <div>
                 <label style={s.label}>🔊 Audio Bitrate</label>
-                <select style={s.select} value={bitrate} onChange={e => setBitrate(e.target.value)} disabled={downloading}>
+                <select style={s.select} value={bitrate} onChange={e => {
+                  const v = e.target.value;
+                  if (bitrateRequiresPremium(v) && !isPremium) { openPremium(); return; }
+                  setBitrate(v);
+                }} disabled={downloading}>
                   {BITRATE_OPTIONS.map(o => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
+                    <option key={o.value} value={o.value}>
+                      {bitrateRequiresPremium(o.value) && !isPremium ? `👑 ${o.label}` : o.label}
+                    </option>
                   ))}
                 </select>
+                {bitrateRequiresPremium(bitrate) && !isPremium && (
+                  <p style={{ ...s.hint, color: "#a78bfa", marginTop: ".3rem" }}>
+                    👑 <button onClick={openPremium} style={{ background: "none", border: "none", color: "#a78bfa", cursor: "pointer", textDecoration: "underline", fontSize: ".78rem" }}>Upgrade to Premium</button> to unlock {bitrate}kbps
+                  </p>
+                )}
               </div>
             </div>
 
             <div style={s.mb}>
-              <label style={s.label}>💬 Subtitles</label>
-              <select style={s.select} value={subtitle} onChange={e => setSubtitle(e.target.value)} disabled={downloading}>
+              <label style={s.label}>💬 Subtitles {!isPremium && <span className="premium-badge">👑 Premium</span>}</label>
+              <select style={{ ...s.select, opacity: !isPremium ? .5 : 1 }} value={subtitle}
+                onChange={e => { if (!isPremium) { openPremium(); return; } setSubtitle(e.target.value); }}
+                disabled={downloading}>
                 <option value="">No subtitles</option>
                 {subtitleOptions.length > 0
                   ? subtitleOptions.map(([code, name]) => (
