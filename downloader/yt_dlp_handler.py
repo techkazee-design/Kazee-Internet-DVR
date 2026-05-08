@@ -39,32 +39,26 @@ logger.info("ffmpeg: %s", FFMPEG_PATH or "NOT FOUND")
 # ── Format string builder ─────────────────────────────────────────────────────
 
 def build_format_string(quality: str = "best") -> str:
-    """Build yt-dlp format selector. Audio bitrate is handled via postprocessor."""
+    """Build yt-dlp format selector. Falls back to pre-merged if no ffmpeg."""
     if quality == "audio_only":
-        # Prefer m4a > mp3 > best — all will be converted to mp3 by ffmpeg anyway
-        # Avoid opus/webm as source since they can cause issues on some systems
         if HAS_FFMPEG:
             return "bestaudio[ext=m4a]/bestaudio[ext=mp3]/bestaudio/best"
         else:
             return "bestaudio[ext=m4a]/bestaudio/best"
 
-    if quality == "best":
-        if HAS_FFMPEG:
-            # Prefer mp4 video + m4a audio (AAC) to avoid opus in the output
-            return "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best"
-        return "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best"
+    if not HAS_FFMPEG:
+        # No ffmpeg — must use pre-merged single file formats only
+        if quality == "best":
+            return "best[ext=mp4]/best"
+        return f"best[height<={quality}][ext=mp4]/best[height<={quality}]/best"
 
-    # Specific resolution e.g. "1080"
-    if HAS_FFMPEG:
-        # Prefer mp4+m4a, fall back to any format (ffmpeg will re-encode audio to AAC)
-        return (
-            f"bestvideo[height<={quality}][ext=mp4]+bestaudio[ext=m4a]"
-            f"/bestvideo[height<={quality}]+bestaudio"
-            f"/best[height<={quality}]"
-        )
+    if quality == "best":
+        return "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best"
+
     return (
         f"bestvideo[height<={quality}][ext=mp4]+bestaudio[ext=m4a]"
-        f"/best[height<={quality}][ext=mp4]/best[height<={quality}]/best"
+        f"/bestvideo[height<={quality}]+bestaudio"
+        f"/best[height<={quality}]"
     )
 
 
@@ -92,7 +86,7 @@ def _build_ydl_opts(
         "no_warnings": True,
         "writeinfojson": False,
         "writethumbnail": False,
-        "abort_on_error": False,
+        "abort_on_error": False,  # never abort — fall back gracefully
     }
 
     # Pass cookies if file exists — bypasses YouTube bot detection on servers
