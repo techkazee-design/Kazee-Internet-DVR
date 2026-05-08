@@ -1,9 +1,9 @@
 import { NavLink } from "react-router-dom";
 
 const NAV = [
-  { to: "/",        icon: "⊞", label: "Library"    },
-  { to: "/search",  icon: "🌐", label: "Search Hub" },
-  { to: "/download",icon: "⬇", label: "Direct URL"  },
+  { to: "/library",  icon: "⊞", label: "Library"    },
+  { to: "/search",   icon: "🌐", label: "Search Hub" },
+  { to: "/download", icon: "⬇", label: "Direct URL"  },
 ];
 
 export default function Sidebar({ isPremium, onOpenPremium, onDeactivate }) {
@@ -71,7 +71,7 @@ export default function Sidebar({ isPremium, onOpenPremium, onDeactivate }) {
           <NavLink
             key={to}
             to={to}
-            end={to === "/"}
+            end={to === "/library"}
             className="nav-item"
             style={({ isActive }) => ({
               display: "flex",

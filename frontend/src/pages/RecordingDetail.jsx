@@ -72,7 +72,7 @@ export default function RecordingDetail() {
 
       {/* Back */}
       <button
-        onClick={() => navigate("/")}
+        onClick={() => navigate("/library")}
         style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 8, padding: ".45rem 1rem", color: "var(--text-muted)", fontSize: ".85rem", marginBottom: "1.5rem", display: "inline-flex", alignItems: "center", gap: ".4rem" }}
       >← Back to Library</button>
 

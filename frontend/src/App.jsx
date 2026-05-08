@@ -1,4 +1,4 @@
-import { Routes, Route, NavLink } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import Sidebar from "./components/Sidebar";
 import Dashboard from "./pages/Dashboard";
 import Download from "./pages/Download";
@@ -50,7 +50,8 @@ export default function App() {
 
           <main style={{ flex: 1, padding: "2.5rem 2rem", maxWidth: 1200, width: "100%", margin: "0 auto" }}>
             <Routes>
-              <Route path="/"                element={<Dashboard />} />
+              <Route path="/"                element={<Navigate to="/download" replace />} />
+              <Route path="/library"        element={<Dashboard />} />
               <Route path="/search"         element={<SearchHub />} />
               <Route path="/download"       element={<Download />} />
               <Route path="/recordings/:id" element={<RecordingDetail />} />
@@ -67,9 +68,9 @@ export default function App() {
         {/* ── Mobile bottom nav ── */}
         <nav className="bottom-nav">
           {[
-            { to: "/",        icon: "⊞", label: "Library"  },
-            { to: "/search",  icon: "🌐", label: "Search"   },
-            { to: "/download",icon: "⬇", label: "Download" },
+            { to: "/library",  icon: "⊞", label: "Library"  },
+            { to: "/search",   icon: "🌐", label: "Search"   },
+            { to: "/download", icon: "⬇", label: "Download" },
           ].map(({ to, icon, label }) => (
             <NavLink
               key={to}
