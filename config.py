@@ -1,0 +1,43 @@
+"""
+Central configuration for Internet DVR.
+Edit these values or override via environment variables.
+"""
+
+import os
+from pathlib import Path
+
+# ── Storage ──────────────────────────────────────────────────────────────────
+BASE_DIR = Path(__file__).parent
+DOWNLOAD_DIR = Path(os.getenv("DVR_DOWNLOAD_DIR", BASE_DIR / "recordings"))
+DOWNLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+# ── Database ──────────────────────────────────────────────────────────────────
+DATABASE_URL = os.getenv("DVR_DATABASE_URL", f"sqlite+aiosqlite:///{BASE_DIR / 'dvr.db'}")
+
+# ── yt-dlp defaults ───────────────────────────────────────────────────────────
+# Use a single pre-merged file so ffmpeg is not required.
+# Falls back through progressively lower quality until it finds one that works.
+YTDLP_FORMAT = os.getenv(
+    "DVR_FORMAT",
+    "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best"
+)
+
+# ── ffmpeg ────────────────────────────────────────────────────────────────────
+# Explicit path so yt-dlp doesn't have to rely on system PATH
+FFMPEG_PATH = os.getenv(
+    "DVR_FFMPEG_PATH",
+    r"C:\Users\sc813\Downloads\ffmpeg-8.0.1-essentials_build\ffmpeg-8.0.1-essentials_build\bin\ffmpeg.exe"
+)
+YTDLP_OUTPUT_TEMPLATE = str(DOWNLOAD_DIR / "%(uploader)s" / "%(title)s.%(ext)s")
+
+# ── AI / Whisper ──────────────────────────────────────────────────────────────
+WHISPER_MODEL = os.getenv("DVR_WHISPER_MODEL", "base")   # tiny | base | small | medium | large
+WHISPER_LANGUAGE = os.getenv("DVR_WHISPER_LANG", None)   # None = auto-detect
+
+# ── HuggingFace summarisation ─────────────────────────────────────────────────
+SUMMARIZER_MODEL = os.getenv("DVR_SUMMARIZER_MODEL", "facebook/bart-large-cnn")
+TAGGER_MODEL = os.getenv("DVR_TAGGER_MODEL", "cardiffnlp/twitter-roberta-base-topic-latest")
+
+# ── API server ────────────────────────────────────────────────────────────────
+API_HOST = os.getenv("DVR_HOST", "127.0.0.1")
+API_PORT = int(os.getenv("DVR_PORT", 8000))

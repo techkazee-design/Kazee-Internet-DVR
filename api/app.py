@@ -1,0 +1,426 @@
+"""
+FastAPI application.
+- All data endpoints are under /api/...
+- The built React app (frontend/dist/) is served as static files.
+"""
+
+import asyncio
+import json
+import logging
+import os
+import uuid
+from contextlib import asynccontextmanager
+from datetime import datetime
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from database.db import get_session, init_db, list_recordings, get_recording, update_recording, create_recording, AsyncSessionLocal
+from database.models import Recording
+
+logger = logging.getLogger(__name__)
+FRONTEND_DIST = Path(__file__).parent.parent / "frontend" / "dist"
+
+# ── In-memory progress store ──────────────────────────────────────────────────
+# Maps job_id → latest progress dict
+_progress: dict[str, dict] = {}
+
+
+# ── Lifespan ──────────────────────────────────────────────────────────────────
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await init_db()
+    logger.info("Database initialised.")
+    yield
+
+
+app = FastAPI(title="Internet DVR", version="2.0.0", lifespan=lifespan)
+
+
+# ── Pydantic schemas ──────────────────────────────────────────────────────────
+
+class DownloadRequest(BaseModel):
+    url: str
+    # Quality & audio
+    quality: str = "best"           # "best","2160","1440","1080","720","480","360","audio_only"
+    audio_bitrate: str = "best"     # "best","320","192","128"
+    # Subtitles
+    subtitle_lang: str | None = None  # e.g. "en", "es", "none"
+    # Duration trimming
+    start_time: str | None = None   # "MM:SS" or "HH:MM:SS"
+    end_time: str | None = None
+    # AI features
+    run_transcription: bool = False
+    run_tagging: bool = False
+
+
+class AIPromptRequest(BaseModel):
+    url: str
+    prompt: str                     # natural language e.g. "1080p with English subs, first 10 minutes"
+    run_transcription: bool = False
+    run_tagging: bool = False
+
+
+class FormatsResponse(BaseModel):
+    title: str | None
+    duration: float | None
+    thumbnail: str | None
+    uploader: str | None
+    resolutions: list[int]
+    subtitles: dict[str, str]
+    has_ffmpeg: bool
+
+
+class AIParseResponse(BaseModel):
+    quality: str
+    audio_bitrate: str
+    subtitle_lang: str | None
+    start_time: str | None
+    end_time: str | None
+    explanation: str
+
+
+class RecordingOut(BaseModel):
+    id: int
+    url: str
+    platform: str | None
+    title: str | None
+    uploader: str | None
+    description: str | None
+    duration: float | None
+    thumbnail_url: str | None
+    file_path: str | None
+    file_size: int | None
+    transcript: str | None
+    summary: str | None
+    tags: str | None
+    downloaded_at: str
+
+    model_config = {"from_attributes": True}
+
+
+# ── Utility ───────────────────────────────────────────────────────────────────
+
+async def _do_download(
+    session: AsyncSession,
+    req: DownloadRequest,
+    job_id: str | None = None,
+) -> Recording:
+    from downloader import yt_dlp_handler, direct_handler
+
+    def _set_progress(**kwargs):
+        if job_id:
+            _progress[job_id] = {**_progress.get(job_id, {}), **kwargs}
+
+    url = req.url
+    _set_progress(stage="downloading", percent=0, speed="", eta="", title="")
+
+    try:
+        if yt_dlp_handler.is_supported(url):
+            info, file_path = await yt_dlp_handler.download(
+                url,
+                quality=req.quality,
+                audio_bitrate=req.audio_bitrate,
+                subtitle_lang=req.subtitle_lang,
+                start_time=req.start_time,
+                end_time=req.end_time,
+                progress_hook=_set_progress if job_id else None,
+            )
+            rec_data = {
+                "url": url,
+                "platform": info.get("extractor_key", "unknown").lower(),
+                "title": info.get("title"),
+                "uploader": info.get("uploader"),
+                "description": info.get("description"),
+                "duration": info.get("duration"),
+                "thumbnail_url": info.get("thumbnail"),
+                "file_path": file_path,
+                "file_size": os.path.getsize(file_path) if file_path and os.path.exists(file_path) else None,
+            }
+        else:
+            meta = await direct_handler.fetch_metadata(url)
+            file_path = await direct_handler.download(url)
+            rec_data = {
+                "url": url,
+                "platform": "direct",
+                "title": meta.get("title"),
+                "file_path": file_path,
+                "file_size": meta.get("file_size") or (os.path.getsize(file_path) if file_path else None),
+            }
+    except Exception as exc:
+        _set_progress(stage="error", error=str(exc))
+        logger.exception("Download failed for %s", url)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+    recording = await create_recording(session, **rec_data)
+    _set_progress(stage="processing", percent=100, title=recording.title or url)
+
+    if req.run_transcription and recording.file_path:
+        _set_progress(stage="transcribing")
+        await _run_transcription(session, recording)
+
+    if req.run_tagging and recording.transcript:
+        _set_progress(stage="tagging")
+        await _run_tagging(session, recording)
+
+    _set_progress(stage="done", recording_id=recording.id)
+    return recording
+
+
+
+# ── API routes ────────────────────────────────────────────────────────────────
+
+@app.get("/api/search")
+async def search_content(
+    q: str,
+    source: str = "youtube",
+    count: int = 12,
+):
+    """
+    Search for videos/audio/music across platforms.
+    source: youtube | music | soundcloud
+    """
+    from downloader.search import search
+    if not q.strip():
+        raise HTTPException(status_code=400, detail="Query is required")
+    try:
+        results = await search(q.strip(), source=source, count=min(count, 20))
+        return results
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.get("/api/formats", response_model=FormatsResponse)
+async def get_formats(url: str):
+    """
+    Fetch available video resolutions and subtitle languages for a URL.
+    Call this before showing the download form so the UI can populate dropdowns.
+    """
+    from downloader.yt_dlp_handler import fetch_formats, is_supported
+    if not is_supported(url):
+        raise HTTPException(status_code=400, detail="URL not supported by yt-dlp")
+    try:
+        data = await fetch_formats(url)
+        return data
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.post("/api/ai/parse", response_model=AIParseResponse)
+async def ai_parse_prompt(body: dict):
+    """
+    Parse a natural language prompt into download settings.
+    Body: { "prompt": "...", "subtitles": {...} }
+    """
+    from ai.smart_settings import parse_ai_prompt
+    prompt = body.get("prompt", "")
+    subtitles = body.get("subtitles", {})
+    if not prompt:
+        raise HTTPException(status_code=400, detail="prompt is required")
+    result = parse_ai_prompt(prompt, available_subtitles=subtitles)
+    return result
+
+
+@app.post("/api/download/start")
+async def start_download(req: DownloadRequest):
+    """
+    Start a download job and return a job_id immediately.
+    Poll /api/download/progress/{job_id} for live progress via SSE.
+    """
+    job_id = str(uuid.uuid4())
+    _progress[job_id] = {"stage": "queued", "percent": 0}
+
+    async def run():
+        async with AsyncSessionLocal() as session:
+            try:
+                await _do_download(session, req, job_id=job_id)
+            except Exception:
+                pass  # error already stored in _progress
+
+    asyncio.create_task(run())
+    return {"job_id": job_id}
+
+
+@app.get("/api/download/progress/{job_id}")
+async def download_progress(job_id: str):
+    """SSE stream — sends progress updates until download is done or errors."""
+    async def event_stream():
+        while True:
+            data = _progress.get(job_id, {"stage": "unknown"})
+            yield f"data: {json.dumps(data)}\n\n"
+            stage = data.get("stage", "")
+            if stage in ("done", "error"):
+                _progress.pop(job_id, None)
+                break
+            await asyncio.sleep(0.5)
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+@app.post("/api/download", response_model=RecordingOut)
+async def download_url(
+    req: DownloadRequest,
+    session: Annotated[AsyncSession, Depends(get_session)],
+):
+    """Download with full manual control (blocking — waits for completion)."""
+    return await _do_download(session, req)
+
+@app.post("/api/download/ai", response_model=RecordingOut)
+async def download_with_ai(
+    req: AIPromptRequest,
+    session: Annotated[AsyncSession, Depends(get_session)],
+):
+    """
+    AI-powered download: describe what you want in plain English.
+    The AI parses the prompt and builds the download settings automatically.
+    """
+    from ai.smart_settings import parse_ai_prompt
+    from downloader.yt_dlp_handler import fetch_formats
+
+    # Fetch available formats so AI can pick a valid subtitle lang
+    try:
+        fmt_data = await fetch_formats(req.url)
+        available_subs = fmt_data.get("subtitles", {})
+    except Exception:
+        available_subs = {}
+
+    settings = parse_ai_prompt(req.prompt, available_subtitles=available_subs)
+
+    dl_req = DownloadRequest(
+        url=req.url,
+        quality=settings["quality"] or "best",
+        audio_bitrate=settings["audio_bitrate"] or "best",
+        subtitle_lang=settings.get("subtitle_lang"),
+        start_time=settings.get("start_time"),
+        end_time=settings.get("end_time"),
+        run_transcription=req.run_transcription,
+        run_tagging=req.run_tagging,
+    )
+    return await _do_download(session, dl_req)
+
+
+@app.get("/api/recordings/{recording_id}/file")
+async def download_file(
+    recording_id: int,
+    session: Annotated[AsyncSession, Depends(get_session)],
+):
+    """Stream the recorded file to the browser so it saves to the user's Downloads folder."""
+    from fastapi.responses import FileResponse as FR
+    rec = await get_recording(session, recording_id)
+    if rec is None:
+        raise HTTPException(status_code=404, detail="Recording not found")
+    if not rec.file_path or not Path(rec.file_path).exists():
+        raise HTTPException(status_code=404, detail="File not found on disk")
+
+    file_path = Path(rec.file_path)
+    ext = file_path.suffix.lower()
+
+    # Set correct MIME type so browser handles it properly
+    mime_map = {
+        ".mp4":  "video/mp4",
+        ".mp3":  "audio/mpeg",
+        ".webm": "video/webm",
+        ".mkv":  "video/x-matroska",
+        ".m4a":  "audio/mp4",
+        ".ogg":  "audio/ogg",
+    }
+    media_type = mime_map.get(ext, "application/octet-stream")
+
+    return FR(
+        path=str(file_path),
+        filename=file_path.name,
+        media_type=media_type,
+    )
+async def get_recordings(session: Annotated[AsyncSession, Depends(get_session)]):
+    return await list_recordings(session)
+
+
+@app.get("/api/recordings/{recording_id}", response_model=RecordingOut)
+async def get_recording_detail(
+    recording_id: int,
+    session: Annotated[AsyncSession, Depends(get_session)],
+):
+    rec = await get_recording(session, recording_id)
+    if rec is None:
+        raise HTTPException(status_code=404, detail="Recording not found")
+    return rec
+
+
+@app.post("/api/recordings/{recording_id}/transcribe", response_model=RecordingOut)
+async def transcribe_recording(
+    recording_id: int,
+    session: Annotated[AsyncSession, Depends(get_session)],
+):
+    rec = await get_recording(session, recording_id)
+    if rec is None:
+        raise HTTPException(status_code=404, detail="Recording not found")
+    if not rec.file_path:
+        raise HTTPException(status_code=400, detail="No local file to transcribe")
+    await _run_transcription(session, rec)
+    return rec
+
+
+@app.post("/api/recordings/{recording_id}/tag", response_model=RecordingOut)
+async def tag_recording(
+    recording_id: int,
+    session: Annotated[AsyncSession, Depends(get_session)],
+):
+    rec = await get_recording(session, recording_id)
+    if rec is None:
+        raise HTTPException(status_code=404, detail="Recording not found")
+    if not rec.transcript:
+        raise HTTPException(status_code=400, detail="No transcript — transcribe first")
+    await _run_tagging(session, rec)
+    return rec
+
+
+# ── Serve React frontend ──────────────────────────────────────────────────────
+
+if FRONTEND_DIST.exists():
+    app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def serve_spa(full_path: str):
+        index = FRONTEND_DIST / "index.html"
+        return FileResponse(index) if index.exists() else {"error": "Frontend not built"}
+else:
+    @app.get("/", include_in_schema=False)
+    async def no_frontend():
+        return {"message": "API running. Build frontend: cd frontend && npm run build", "docs": "/docs"}
+
+
+# ── Internal helpers ──────────────────────────────────────────────────────────
+
+async def _run_transcription(session: AsyncSession, rec: Recording) -> None:
+    from ai.transcriber import transcribe
+    try:
+        transcript = await transcribe(rec.file_path)
+        await update_recording(session, rec.id, transcript=transcript, transcribed_at=datetime.utcnow().isoformat())
+        rec.transcript = transcript
+    except Exception:
+        logger.exception("Transcription failed for recording %d", rec.id)
+
+
+async def _run_tagging(session: AsyncSession, rec: Recording) -> None:
+    from ai.tagger import summarize, tag
+    try:
+        summary = await summarize(rec.transcript)
+        tags = await tag(rec.transcript)
+        await update_recording(session, rec.id, summary=summary, tags=", ".join(tags), summarized_at=datetime.utcnow().isoformat())
+        rec.summary = summary
+        rec.tags = ", ".join(tags)
+    except Exception:
+        logger.exception("Tagging failed for recording %d", rec.id)
