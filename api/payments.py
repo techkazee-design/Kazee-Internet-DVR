@@ -73,7 +73,7 @@ async def _get_or_create_sub(session: AsyncSession, email: str) -> Subscription:
 
 @router.get("/debug-env")
 async def debug_env():
-    """Check which Stripe env vars are set (values hidden)."""
+    """Check which env vars are set (values hidden)."""
     return {
         "STRIPE_SECRET_KEY":        "✅ set" if os.getenv("STRIPE_SECRET_KEY") else "❌ missing",
         "STRIPE_PUBLISHABLE_KEY":   "✅ set" if os.getenv("STRIPE_PUBLISHABLE_KEY") else "❌ missing",
@@ -81,6 +81,7 @@ async def debug_env():
         "STRIPE_MONTHLY_PRICE_ID":  os.getenv("STRIPE_MONTHLY_PRICE_ID", "❌ missing"),
         "STRIPE_YEARLY_PRICE_ID":   os.getenv("STRIPE_YEARLY_PRICE_ID", "❌ missing"),
         "APP_URL":                  os.getenv("APP_URL", "❌ missing"),
+        "YOUTUBE_COOKIES":          "✅ set" if os.getenv("YOUTUBE_COOKIES") else "❌ missing",
     }
 
 
