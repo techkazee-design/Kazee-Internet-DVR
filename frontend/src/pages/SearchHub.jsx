@@ -299,14 +299,16 @@ export default function SearchHub() {
   const [selected, setSelected] = useState(null);
   const inputRef = useRef();
 
-  async function doSearch(e) {
+  async function doSearch(e, overrideQuery) {
     e?.preventDefault();
-    if (!query.trim()) return;
+    const q = overrideQuery || query;
+    if (!q.trim()) return;
+    setQuery(q);
     setLoading(true);
     setResults([]);
     setSearched(true);
     try {
-      const res = await fetch(`/api/search?q=${encodeURIComponent(query.trim())}&source=${source}&count=12`);
+      const res = await fetch(`/api/search?q=${encodeURIComponent(q.trim())}&source=${source}&count=12`);
       if (res.ok) setResults(await res.json());
     } catch (_) {}
     setLoading(false);
@@ -340,7 +342,7 @@ export default function SearchHub() {
         {SOURCES.map(s => (
           <button
             key={s.id}
-            onClick={() => setSource(s.id)}
+            onClick={() => { setSource(s.id); if (query.trim() && searched) setTimeout(() => doSearch(null, query), 50); }}
             style={{
               padding: ".5rem 1.2rem",
               borderRadius: 30,
@@ -410,7 +412,7 @@ export default function SearchHub() {
             {SUGGESTIONS.map(s => (
               <button
                 key={s}
-                onClick={() => { setQuery(s); setTimeout(() => inputRef.current?.form?.requestSubmit(), 50); }}
+                onClick={() => doSearch(null, s)}
                 style={{
                   background: "var(--surface)", border: "1px solid var(--border)",
                   borderRadius: 20, padding: ".4rem 1rem", fontSize: ".82rem",
