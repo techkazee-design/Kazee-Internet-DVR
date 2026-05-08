@@ -3,6 +3,7 @@ Generates a valid Netscape cookies.txt file with proper tab separators.
 Run once at startup to create /tmp/cookies.txt
 """
 import os
+from pathlib import Path
 
 # Each row: domain, include_subdomains, path, secure, expiry, name, value
 COOKIES = [
@@ -32,14 +33,25 @@ COOKIES = [
 ]
 
 
-def write_cookies(path: str = "/tmp/cookies.txt") -> str:
+def write_cookies(path: str | None = None) -> str:
     """Write a valid Netscape cookies file and return the path."""
+    import tempfile
+    if path is None:
+        # Use /tmp on Linux (Railway), temp dir on Windows
+        import platform
+        if platform.system() == "Windows":
+            path = str(Path(tempfile.gettempdir()) / "yt_cookies.txt")
+        else:
+            path = "/tmp/cookies.txt"
+
     lines = ["# Netscape HTTP Cookie File", "# https://curl.haxx.se/rfc/cookie_spec.html", ""]
     for row in COOKIES:
         lines.append("\t".join(row))
     content = "\n".join(lines) + "\n"
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(content)
+
+    # Write with explicit Unix line endings — critical for yt-dlp
+    with open(path, "wb") as f:
+        f.write(content.encode("utf-8"))
     return path
 
 
