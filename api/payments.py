@@ -100,8 +100,17 @@ async def create_checkout(
         raise HTTPException(status_code=503, detail="Stripe not configured. Set STRIPE_SECRET_KEY.")
 
     price_id = _get("STRIPE_MONTHLY_PRICE_ID") if req.plan == "monthly" else _get("STRIPE_YEARLY_PRICE_ID")
-    if not price_id:
-        raise HTTPException(status_code=503, detail=f"Stripe price ID for '{req.plan}' not configured. Set STRIPE_MONTHLY_PRICE_ID or STRIPE_YEARLY_PRICE_ID in Railway Variables.")
+    if not price_id or not price_id.startswith("price_"):
+        # Fallback: if yearly not configured, use monthly price
+        fallback = _get("STRIPE_MONTHLY_PRICE_ID")
+        if fallback and fallback.startswith("price_"):
+            price_id = fallback
+            logger.warning("Yearly price not configured, falling back to monthly price")
+        else:
+            raise HTTPException(
+                status_code=503,
+                detail=f"Stripe price ID for '{req.plan}' not configured. Set STRIPE_MONTHLY_PRICE_ID or STRIPE_YEARLY_PRICE_ID in Railway Variables."
+            )
 
     app_url = _get("APP_URL") or "http://127.0.0.1:8000"
     sub = await _get_or_create_sub(session, req.email)
