@@ -41,6 +41,7 @@ function DownloadModal({ item, onClose, onDownload }) {
   const [downloading, setDownloading] = useState(false);
   const [progress, setProgress]       = useState(null);
   const [done, setDone]               = useState(false);
+  const [recordingId, setRecordingId] = useState(null);
   const [error, setError]             = useState(null);
   const navigate = useNavigate();
 
@@ -89,6 +90,7 @@ function DownloadModal({ item, onClose, onDownload }) {
       });
 
       setDone(true);
+      setRecordingId(doneData.recording_id);
       if (onDownload) onDownload(doneData.recording_id);
     } catch (err) {
       setError(err.message);
@@ -185,11 +187,25 @@ function DownloadModal({ item, onClose, onDownload }) {
             <div style={{ textAlign: "center" }}>
               <div style={{ fontSize: "2.5rem", marginBottom: ".5rem" }}>✅</div>
               <div style={{ fontWeight: 700, marginBottom: "1rem" }}>Download complete!</div>
-              <div style={{ display: "flex", gap: ".8rem" }}>
-                <button className="btn-primary" onClick={() => navigate("/library")}>View in Library</button>
-                <button onClick={onClose} style={{ flex: 1, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 10, color: "var(--text-muted)", fontWeight: 600, fontSize: ".9rem" }}>
-                  Close
-                </button>
+              <div style={{ display: "flex", gap: ".8rem", flexDirection: "column" }}>
+                {recordingId && (
+                  <a
+                    href={`/api/recordings/${recordingId}/file`}
+                    download
+                    style={{
+                      display: "block", textAlign: "center",
+                      background: "linear-gradient(135deg, #7c3aed, #db2777)",
+                      color: "#fff", borderRadius: 10, padding: ".7rem",
+                      fontWeight: 700, fontSize: ".9rem", textDecoration: "none",
+                    }}
+                  >⬇ Save to PC</a>
+                )}
+                <div style={{ display: "flex", gap: ".8rem" }}>
+                  <button className="btn-primary" style={{ flex: 1 }} onClick={() => navigate("/library")}>View in Library</button>
+                  <button onClick={onClose} style={{ flex: 1, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 10, color: "var(--text-muted)", fontWeight: 600, fontSize: ".9rem" }}>
+                    Close
+                  </button>
+                </div>
               </div>
             </div>
           )}

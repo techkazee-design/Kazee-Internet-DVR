@@ -409,6 +409,9 @@ if FRONTEND_DIST.exists():
 
     @app.get("/{full_path:path}", include_in_schema=False)
     async def serve_spa(full_path: str):
+        # Never intercept API routes
+        if full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="API route not found")
         index = FRONTEND_DIST / "index.html"
         return FileResponse(index) if index.exists() else {"error": "Frontend not built"}
 else:
