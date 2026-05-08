@@ -169,29 +169,25 @@ export default function Download() {
       }
       const { job_id } = await startRes.json();
 
-      // Listen to SSE progress
+      // Poll progress every second (works better than SSE on Railway proxies)
       const doneData = await new Promise((resolve, reject) => {
-        const es = new EventSource(`/api/download/progress/${job_id}`);
-        es.onmessage = (e) => {
+        let attempts = 0;
+        const MAX = 300; // 5 minutes max
+
+        const poll = async () => {
           try {
-            const data = JSON.parse(e.data);
-            setProgress(data);
-            if (data.stage === "done") {
-              es.close();
-              resolve(data);
-            } else if (data.stage === "error") {
-              es.close();
-              reject(new Error(data.error || "Download failed"));
-            }
-          } catch (parseErr) {
-            es.close();
-            reject(new Error("Invalid response from server"));
-          }
+            const res = await fetch(`/api/download/poll/${job_id}`);
+            if (!res.ok) { reject(new Error("Poll failed")); return; }
+            const d = await res.json();
+            setProgress(d);
+            if (d.stage === "done")  { resolve(d); return; }
+            if (d.stage === "error") { reject(new Error(d.error || "Download failed")); return; }
+            attempts++;
+            if (attempts >= MAX) { reject(new Error("Download timed out")); return; }
+            setTimeout(poll, 1000);
+          } catch (e) { reject(e); }
         };
-        es.onerror = () => {
-          es.close();
-          reject(new Error("Connection to server lost"));
-        };
+        poll();
       });
 
       // Fetch the completed recording using the ID from the done event

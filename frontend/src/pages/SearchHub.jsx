@@ -47,6 +47,7 @@ function DownloadModal({ item, onClose, onDownload }) {
   async function start() {
     setDownloading(true);
     setError(null);
+    setProgress({ stage: "downloading", percent: 0, speed: "", eta: "" });
 
     try {
       const startRes = await fetch("/api/download/start", {
@@ -54,20 +55,34 @@ function DownloadModal({ item, onClose, onDownload }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: item.url, quality, audio_bitrate: "best" }),
       });
-      if (!startRes.ok) throw new Error("Failed to start download");
+      if (!startRes.ok) {
+        const ct = startRes.headers.get("content-type") || "";
+        const err = ct.includes("json") ? await startRes.json() : { detail: `Server error ${startRes.status}` };
+        throw new Error(err.detail || "Failed to start download");
+      }
       const { job_id } = await startRes.json();
 
+      // Poll progress every second (works better than SSE on Railway)
       const doneData = await new Promise((resolve, reject) => {
-        const es = new EventSource(`/api/download/progress/${job_id}`);
-        es.onmessage = e => {
+        let attempts = 0;
+        const MAX = 300; // 5 minutes max
+
+        const poll = async () => {
           try {
-            const d = JSON.parse(e.data);
+            const res = await fetch(`/api/download/poll/${job_id}`);
+            if (!res.ok) { reject(new Error("Poll failed")); return; }
+            const d = await res.json();
             setProgress(d);
-            if (d.stage === "done")  { es.close(); resolve(d); }
-            if (d.stage === "error") { es.close(); reject(new Error(d.error || "Failed")); }
-          } catch { es.close(); reject(new Error("Invalid response")); }
+            if (d.stage === "done")  { resolve(d); return; }
+            if (d.stage === "error") { reject(new Error(d.error || "Download failed")); return; }
+            attempts++;
+            if (attempts >= MAX) { reject(new Error("Download timed out")); return; }
+            setTimeout(poll, 1000);
+          } catch (e) {
+            reject(e);
+          }
         };
-        es.onerror = () => { es.close(); reject(new Error("Connection lost")); };
+        poll();
       });
 
       setDone(true);

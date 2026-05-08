@@ -272,6 +272,19 @@ async def download_progress(job_id: str):
     )
 
 
+@app.get("/api/download/poll/{job_id}")
+async def download_poll(job_id: str):
+    """
+    Polling endpoint — returns current progress as JSON.
+    Better than SSE for Railway/proxies that cut long connections.
+    """
+    data = _progress.get(job_id, {"stage": "unknown"})
+    # Clean up completed jobs after returning
+    if data.get("stage") in ("done", "error"):
+        _progress.pop(job_id, None)
+    return data
+
+
 @app.post("/api/download", response_model=RecordingOut)
 async def download_url(
     req: DownloadRequest,
