@@ -296,6 +296,7 @@ export default function SearchHub() {
   const [results, setResults]   = useState([]);
   const [loading, setLoading]   = useState(false);
   const [searched, setSearched] = useState(false);
+  const [searchError, setSearchError] = useState(null);
   const [selected, setSelected] = useState(null);
   const inputRef = useRef();
 
@@ -307,10 +308,18 @@ export default function SearchHub() {
     setLoading(true);
     setResults([]);
     setSearched(true);
+    setSearchError(null);
     try {
       const res = await fetch(`/api/search?q=${encodeURIComponent(q.trim())}&source=${source}&count=12`);
-      if (res.ok) setResults(await res.json());
-    } catch (_) {}
+      if (!res.ok) {
+        const err = await res.json();
+        setSearchError(err.detail || "Search failed");
+      } else {
+        setResults(await res.json());
+      }
+    } catch (_) {
+      setSearchError("Connection error — please try again");
+    }
     setLoading(false);
   }
 
@@ -441,8 +450,15 @@ export default function SearchHub() {
         </div>
       )}
 
+      {/* ── Search error ── */}
+      {searchError && (
+        <div style={{ maxWidth: 680, margin: "0 auto 2rem", background: "#2a0a0a", border: "1px solid #7a1a1a", borderRadius: 12, padding: "1rem 1.2rem", color: "#ff6b6b", fontSize: ".9rem", textAlign: "center" }}>
+          ❌ {searchError}
+        </div>
+      )}
+
       {/* ── No results ── */}
-      {searched && !loading && results.length === 0 && (
+      {searched && !loading && !searchError && results.length === 0 && (
         <div style={{ textAlign: "center", padding: "4rem 2rem", color: "var(--text-muted)" }}>
           <div style={{ fontSize: "3rem", marginBottom: "1rem" }}>🔍</div>
           <div style={{ fontWeight: 700, fontSize: "1.1rem", marginBottom: ".4rem" }}>No results found</div>

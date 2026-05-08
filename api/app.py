@@ -184,16 +184,15 @@ async def search_content(
     source: str = "youtube",
     count: int = 12,
 ):
-    """
-    Search for videos/audio/music across platforms.
-    source: youtube | music | soundcloud
-    """
     from downloader.search import search
     if not q.strip():
         raise HTTPException(status_code=400, detail="Query is required")
     try:
         results = await search(q.strip(), source=source, count=min(count, 20))
         return results
+    except RuntimeError as exc:
+        # Return error as JSON so frontend can show it
+        raise HTTPException(status_code=503, detail=str(exc))
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))
 
