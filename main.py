@@ -92,6 +92,19 @@ def start_server() -> None:
             f.write(youtube_cookies)
         os.environ["DVR_COOKIES_FILE"] = cookies_path
         logger.info("Cookies written to %s", cookies_path)
+    else:
+        # Try to fix cookies.txt if it exists but has wrong line endings
+        from config import COOKIES_FILE
+        from pathlib import Path
+        cf = Path(COOKIES_FILE)
+        if cf.exists():
+            raw = cf.read_bytes()
+            # Replace literal \t with real tabs, fix line endings
+            text = raw.decode("utf-8", errors="replace")
+            if "\\t" in text:
+                text = text.replace("\\t", "\t")
+                cf.write_text(text, encoding="utf-8", newline="\n")
+                logger.info("Fixed cookies.txt encoding")
 
     # Railway injects PORT env var — use it if available
     port = int(os.getenv("PORT", API_PORT))

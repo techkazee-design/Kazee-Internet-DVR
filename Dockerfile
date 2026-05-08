@@ -13,11 +13,26 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copy all project files
 COPY . .
 
-# If cookies.txt exists, it will be copied above and used automatically
-# The app reads it from /app/cookies.txt via config.py
+# Fix cookies.txt line endings at build time
+# Converts any \r\n or literal \t to proper format
+RUN python3 -c "
+import os, re
+path = '/app/cookies.txt'
+if os.path.exists(path):
+    with open(path, 'rb') as f:
+        data = f.read()
+    # Decode
+    text = data.decode('utf-8', errors='replace')
+    # Fix literal backslash-t to real tab
+    text = text.replace('\\\\t', '\t')
+    # Fix Windows CRLF to Unix LF
+    text = text.replace('\r\n', '\n').replace('\r', '\n')
+    with open(path, 'w', encoding='utf-8', newline='') as f:
+        f.write(text)
+    print('cookies.txt fixed')
+else:
+    print('no cookies.txt found')
+"
 
-# Expose port (Railway sets PORT env var)
 EXPOSE 8000
-
-# Start the server
 CMD ["python", "main.py"]
