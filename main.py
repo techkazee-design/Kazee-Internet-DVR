@@ -84,6 +84,15 @@ def start_server() -> None:
     import uvicorn
     from config import API_HOST, API_PORT
 
+    # On Railway: write cookies from env var to /tmp/cookies.txt
+    youtube_cookies = os.getenv("YOUTUBE_COOKIES", "")
+    if youtube_cookies:
+        cookies_path = "/tmp/cookies.txt"
+        with open(cookies_path, "w", encoding="utf-8") as f:
+            f.write(youtube_cookies)
+        os.environ["DVR_COOKIES_FILE"] = cookies_path
+        logger.info("Cookies written to %s", cookies_path)
+
     # Railway injects PORT env var — use it if available
     port = int(os.getenv("PORT", API_PORT))
     host = "0.0.0.0"  # must bind to 0.0.0.0 on Railway
