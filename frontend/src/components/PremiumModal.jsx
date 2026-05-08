@@ -21,22 +21,38 @@ const PLANS = [
 ];
 
 export default function PremiumModal({ onClose, onActivate }) {
-  const [code, setCode]       = useState("");
-  const [error, setError]     = useState("");
-  const [success, setSuccess] = useState(false);
   const [selected, setSelected] = useState("yearly");
+  const [email, setEmail]       = useState("");
+  const [loading, setLoading]   = useState(false);
+  const [error, setError]       = useState("");
 
-  function handleActivate() {
-    if (!code.trim()) {
-      setError("Please enter an activation code.");
+  async function handleCheckout() {
+    if (!email.trim() || !email.includes("@")) {
+      setError("Please enter a valid email address.");
       return;
     }
-    const ok = onActivate(code);
-    if (ok) {
-      setSuccess(true);
-      setTimeout(onClose, 1800);
-    } else {
-      setError("Invalid code. Try any code for the demo.");
+    setLoading(true);
+    setError("");
+
+    try {
+      const res = await fetch("/api/payments/create-checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), plan: selected }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || "Payment setup failed");
+      }
+
+      const { checkout_url } = await res.json();
+      // Redirect to Stripe's hosted checkout page
+      window.location.href = checkout_url;
+
+    } catch (err) {
+      setError(err.message);
+      setLoading(false);
     }
   }
 
@@ -56,8 +72,7 @@ export default function PremiumModal({ onClose, onActivate }) {
         style={{
           background: "#0d0d1a",
           border: "1px solid rgba(124,58,237,0.3)",
-          borderRadius: 24,
-          width: "100%", maxWidth: 560,
+          borderRadius: 24, width: "100%", maxWidth: 560,
           overflow: "hidden",
           boxShadow: "0 32px 80px rgba(124,58,237,0.25)",
         }}
@@ -65,8 +80,7 @@ export default function PremiumModal({ onClose, onActivate }) {
         {/* Header */}
         <div style={{
           background: "linear-gradient(135deg, rgba(124,58,237,0.3), rgba(219,39,119,0.2))",
-          padding: "2rem 2rem 1.5rem",
-          textAlign: "center",
+          padding: "2rem 2rem 1.5rem", textAlign: "center",
           borderBottom: "1px solid rgba(255,255,255,0.06)",
         }}>
           <div style={{ fontSize: "2.5rem", marginBottom: ".5rem" }}>👑</div>
@@ -81,23 +95,16 @@ export default function PremiumModal({ onClose, onActivate }) {
         <div style={{ padding: "1.5rem 2rem 2rem" }}>
 
           {/* Plans */}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem", marginBottom: "1.5rem" }}>
+          <div className="plans-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem", marginBottom: "1.5rem" }}>
             {PLANS.map(plan => (
               <div
                 key={plan.id}
                 onClick={() => setSelected(plan.id)}
                 style={{
-                  border: selected === plan.id
-                    ? "2px solid rgba(124,58,237,0.7)"
-                    : "1px solid rgba(255,255,255,0.08)",
-                  borderRadius: 14,
-                  padding: "1.2rem",
-                  cursor: "pointer",
-                  background: selected === plan.id
-                    ? "rgba(124,58,237,0.12)"
-                    : "rgba(255,255,255,0.03)",
-                  transition: "all .2s",
-                  position: "relative",
+                  border: selected === plan.id ? "2px solid rgba(124,58,237,0.7)" : "1px solid rgba(255,255,255,0.08)",
+                  borderRadius: 14, padding: "1.2rem", cursor: "pointer",
+                  background: selected === plan.id ? "rgba(124,58,237,0.12)" : "rgba(255,255,255,0.03)",
+                  transition: "all .2s", position: "relative",
                 }}
               >
                 {plan.badge && (
@@ -106,7 +113,6 @@ export default function PremiumModal({ onClose, onActivate }) {
                     background: "linear-gradient(135deg, #7c3aed, #db2777)",
                     color: "#fff", fontSize: ".65rem", fontWeight: 800,
                     padding: "2px 8px", borderRadius: 20,
-                    letterSpacing: ".05em",
                   }}>{plan.badge}</div>
                 )}
                 <div style={{ fontWeight: 700, marginBottom: ".3rem" }}>{plan.name}</div>
@@ -125,7 +131,7 @@ export default function PremiumModal({ onClose, onActivate }) {
             ))}
           </div>
 
-          {/* Free vs Premium comparison */}
+          {/* Free vs Premium */}
           <div style={{
             background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)",
             borderRadius: 10, padding: "1rem", marginBottom: "1.5rem",
@@ -151,50 +157,48 @@ export default function PremiumModal({ onClose, onActivate }) {
             </div>
           </div>
 
-          {/* Activation code */}
-          {!success ? (
-            <>
-              <label style={{ display: "block", fontSize: ".8rem", color: "var(--text-muted)", marginBottom: ".4rem" }}>
-                Activation Code
-              </label>
-              <div style={{ display: "flex", gap: ".6rem", marginBottom: ".5rem" }}>
-                <input
-                  className="focus-ring"
-                  value={code}
-                  onChange={e => { setCode(e.target.value); setError(""); }}
-                  placeholder="Enter your code…"
-                  style={{
-                    flex: 1, background: "rgba(255,255,255,0.05)",
-                    border: "1px solid rgba(255,255,255,0.1)", borderRadius: 10,
-                    padding: ".65rem 1rem", color: "var(--text)", fontSize: ".9rem", outline: "none",
-                  }}
-                  onKeyDown={e => e.key === "Enter" && handleActivate()}
-                />
-                <button className="btn-primary" onClick={handleActivate} style={{ padding: ".65rem 1.2rem", flexShrink: 0 }}>
-                  Activate
-                </button>
-              </div>
-              {error && <p style={{ color: "var(--red)", fontSize: ".8rem", marginBottom: ".5rem" }}>{error}</p>}
-              <p style={{ fontSize: ".75rem", color: "var(--text-muted)", textAlign: "center" }}>
-                Enter any code to activate Premium for this demo
-              </p>
-            </>
-          ) : (
-            <div style={{ textAlign: "center", padding: "1rem 0" }}>
-              <div style={{ fontSize: "2.5rem", marginBottom: ".5rem" }} className="bounce">🎉</div>
-              <div style={{ fontWeight: 700, fontSize: "1.1rem" }}>
-                <span className="grad-text">Premium Activated!</span>
-              </div>
-            </div>
-          )}
+          {/* Email input */}
+          <label style={{ display: "block", fontSize: ".8rem", color: "var(--text-muted)", marginBottom: ".4rem" }}>
+            Your Email Address
+          </label>
+          <input
+            className="focus-ring"
+            type="email"
+            value={email}
+            onChange={e => { setEmail(e.target.value); setError(""); }}
+            placeholder="you@example.com"
+            style={{
+              width: "100%", background: "rgba(255,255,255,0.05)",
+              border: "1px solid rgba(255,255,255,0.1)", borderRadius: 10,
+              padding: ".65rem 1rem", color: "var(--text)", fontSize: ".9rem",
+              outline: "none", marginBottom: ".8rem",
+            }}
+            onKeyDown={e => e.key === "Enter" && handleCheckout()}
+          />
+
+          {error && <p style={{ color: "var(--red)", fontSize: ".8rem", marginBottom: ".6rem" }}>{error}</p>}
+
+          {/* Checkout button */}
+          <button
+            className="btn-primary"
+            onClick={handleCheckout}
+            disabled={loading}
+            style={{ width: "100%", padding: ".8rem", fontSize: "1rem", marginBottom: ".8rem" }}
+          >
+            {loading ? "Redirecting to Stripe…" : `Subscribe ${selected === "yearly" ? "($29.99/yr)" : "($4.99/mo)"}`}
+          </button>
+
+          {/* Security note */}
+          <div style={{ textAlign: "center", fontSize: ".72rem", color: "var(--text-muted)", marginBottom: ".8rem", display: "flex", alignItems: "center", justifyContent: "center", gap: ".4rem" }}>
+            <span>🔒</span> Secured by Stripe · Cancel anytime
+          </div>
 
           <button
             onClick={onClose}
             style={{
-              width: "100%", marginTop: "1rem",
-              background: "transparent", border: "1px solid rgba(255,255,255,0.08)",
-              borderRadius: 10, padding: ".6rem", color: "var(--text-muted)",
-              fontSize: ".85rem", fontWeight: 500,
+              width: "100%", background: "transparent",
+              border: "1px solid rgba(255,255,255,0.08)", borderRadius: 10,
+              padding: ".6rem", color: "var(--text-muted)", fontSize: ".85rem", fontWeight: 500,
             }}
           >Maybe later</button>
         </div>

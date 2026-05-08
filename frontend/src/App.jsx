@@ -4,6 +4,8 @@ import Dashboard from "./pages/Dashboard";
 import Download from "./pages/Download";
 import SearchHub from "./pages/SearchHub";
 import RecordingDetail from "./pages/RecordingDetail";
+import PaymentSuccess from "./pages/PaymentSuccess";
+import PaymentCancel from "./pages/PaymentCancel";
 import { usePremium } from "./hooks/usePremium";
 import { createContext, useContext, useState } from "react";
 import PremiumModal from "./components/PremiumModal";
@@ -48,10 +50,12 @@ export default function App() {
 
           <main style={{ flex: 1, padding: "2.5rem 2rem", maxWidth: 1200, width: "100%", margin: "0 auto" }}>
             <Routes>
-              <Route path="/"               element={<Dashboard />} />
+              <Route path="/"                element={<Dashboard />} />
               <Route path="/search"         element={<SearchHub />} />
               <Route path="/download"       element={<Download />} />
               <Route path="/recordings/:id" element={<RecordingDetail />} />
+              <Route path="/payment/success" element={<PaymentSuccess />} />
+              <Route path="/payment/cancel"  element={<PaymentCancel />} />
             </Routes>
           </main>
 
