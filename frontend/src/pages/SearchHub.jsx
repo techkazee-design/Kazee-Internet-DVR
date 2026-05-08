@@ -55,32 +55,35 @@ function DownloadModal({ item, onClose, onDownload }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: item.url, quality, audio_bitrate: "best" }),
       });
+
+      const ct = startRes.headers.get("content-type") || "";
       if (!startRes.ok) {
-        const ct = startRes.headers.get("content-type") || "";
         const err = ct.includes("json") ? await startRes.json() : { detail: `Server error ${startRes.status}` };
         throw new Error(err.detail || "Failed to start download");
       }
-      const { job_id } = await startRes.json();
 
-      // Poll progress every second (works better than SSE on Railway)
+      const startData = await startRes.json();
+      if (!startData.job_id) throw new Error("No job ID returned from server");
+      const { job_id } = startData;
+
+      // Poll every second until done
       const doneData = await new Promise((resolve, reject) => {
         let attempts = 0;
-        const MAX = 300; // 5 minutes max
+        const MAX = 360;
 
         const poll = async () => {
           try {
             const res = await fetch(`/api/download/poll/${job_id}`);
-            if (!res.ok) { reject(new Error("Poll failed")); return; }
+            if (!res.ok) { reject(new Error(`Poll error ${res.status}`)); return; }
             const d = await res.json();
             setProgress(d);
             if (d.stage === "done")  { resolve(d); return; }
             if (d.stage === "error") { reject(new Error(d.error || "Download failed")); return; }
+            if (d.stage === "unknown") { reject(new Error("Job not found on server")); return; }
             attempts++;
-            if (attempts >= MAX) { reject(new Error("Download timed out")); return; }
+            if (attempts >= MAX) { reject(new Error("Download timed out after 6 minutes")); return; }
             setTimeout(poll, 1000);
-          } catch (e) {
-            reject(e);
-          }
+          } catch (e) { reject(e); }
         };
         poll();
       });
@@ -450,7 +453,7 @@ export default function SearchHub() {
         <DownloadModal
           item={selected}
           onClose={() => setSelected(null)}
-          onDownload={() => setSelected(null)}
+          onDownload={() => {}}
         />
       )}
     </div>
