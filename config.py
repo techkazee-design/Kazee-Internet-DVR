@@ -34,7 +34,11 @@ FFMPEG_PATH = os.getenv(
 )
 YTDLP_OUTPUT_TEMPLATE = str(DOWNLOAD_DIR / "%(uploader)s" / "%(title)s.%(ext)s")
 
-# ── AI / Whisper ──────────────────────────────────────────────────────────────
+# ── Cookies ───────────────────────────────────────────────────────────────────
+# Path to a cookies.txt file exported from your browser (Netscape format).
+# Set DVR_COOKIES_FILE env var on Railway, or drop cookies.txt in the project root.
+_default_cookies = str(BASE_DIR / "cookies.txt")
+COOKIES_FILE = os.getenv("DVR_COOKIES_FILE", _default_cookies)
 WHISPER_MODEL = os.getenv("DVR_WHISPER_MODEL", "base")   # tiny | base | small | medium | large
 WHISPER_LANGUAGE = os.getenv("DVR_WHISPER_LANG", None)   # None = auto-detect
 

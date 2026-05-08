@@ -29,6 +29,7 @@ frontend/node_modules/
 .env
 .env.*
 *.env
+cookies.txt
 
 # ── OS files ──────────────────────────────────────────────────────────────────
 .DS_Store

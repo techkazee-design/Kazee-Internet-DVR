@@ -13,6 +13,7 @@ import logging
 from typing import Any
 
 import yt_dlp
+from config import COOKIES_FILE
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +42,11 @@ def _search_sync(query: str, source: str = "youtube", count: int = DEFAULT_COUNT
         "skip_download": True,
         "ignoreerrors": True,
     }
+
+    # Use cookies if available to avoid bot detection
+    from pathlib import Path
+    if Path(COOKIES_FILE).exists():
+        opts["cookiefile"] = COOKIES_FILE
 
     results = []
     try:

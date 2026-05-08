@@ -13,7 +13,7 @@ from typing import Any
 
 import yt_dlp
 
-from config import DOWNLOAD_DIR, YTDLP_OUTPUT_TEMPLATE
+from config import DOWNLOAD_DIR, YTDLP_OUTPUT_TEMPLATE, COOKIES_FILE
 
 logger = logging.getLogger(__name__)
 
@@ -94,6 +94,11 @@ def _build_ydl_opts(
         "writethumbnail": False,
         "abort_on_error": False,
     }
+
+    # Pass cookies if file exists — bypasses YouTube bot detection on servers
+    if Path(COOKIES_FILE).exists():
+        opts["cookiefile"] = COOKIES_FILE
+        logger.info("Using cookies from: %s", COOKIES_FILE)
 
     if HAS_FFMPEG:
         ffmpeg_dir = str(Path(FFMPEG_PATH).parent)
