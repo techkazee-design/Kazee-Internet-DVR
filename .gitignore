@@ -29,7 +29,7 @@ frontend/node_modules/
 .env
 .env.*
 *.env
-cookies.txt
+# cookies.txt is intentionally tracked so Railway Docker build includes it
 
 # ── OS files ──────────────────────────────────────────────────────────────────
 .DS_Store

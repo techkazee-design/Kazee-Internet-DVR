@@ -13,6 +13,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copy all project files
 COPY . .
 
+# If cookies.txt exists, it will be copied above and used automatically
+# The app reads it from /app/cookies.txt via config.py
+
 # Expose port (Railway sets PORT env var)
 EXPOSE 8000
 
