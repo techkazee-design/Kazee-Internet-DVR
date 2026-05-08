@@ -8,11 +8,15 @@ from pathlib import Path
 
 # ── Storage ──────────────────────────────────────────────────────────────────
 BASE_DIR = Path(__file__).parent
-DOWNLOAD_DIR = Path(os.getenv("DVR_DOWNLOAD_DIR", BASE_DIR / "recordings"))
+
+# On Railway use /tmp for writable storage, locally use ./recordings
+_default_download = "/tmp/recordings" if os.getenv("RAILWAY_ENVIRONMENT") else str(BASE_DIR / "recordings")
+DOWNLOAD_DIR = Path(os.getenv("DVR_DOWNLOAD_DIR", _default_download))
 DOWNLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 # ── Database ──────────────────────────────────────────────────────────────────
-DATABASE_URL = os.getenv("DVR_DATABASE_URL", f"sqlite+aiosqlite:///{BASE_DIR / 'dvr.db'}")
+_default_db = "sqlite+aiosqlite:////tmp/dvr.db" if os.getenv("RAILWAY_ENVIRONMENT") else f"sqlite+aiosqlite:///{BASE_DIR / 'dvr.db'}"
+DATABASE_URL = os.getenv("DVR_DATABASE_URL", _default_db)
 
 # ── yt-dlp defaults ───────────────────────────────────────────────────────────
 # Use a single pre-merged file so ffmpeg is not required.

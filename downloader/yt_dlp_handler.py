@@ -21,9 +21,12 @@ logger = logging.getLogger(__name__)
 _FFMPEG_KNOWN = r"C:\Users\sc813\Downloads\ffmpeg-8.0.1-essentials_build\ffmpeg-8.0.1-essentials_build\bin\ffmpeg.exe"
 
 def _find_ffmpeg() -> str | None:
+    # On Railway/Linux ffmpeg is on PATH via nixpacks
     found = shutil.which("ffmpeg")
     if found:
         return found
+    # Windows fallback — local dev machine
+    _FFMPEG_KNOWN = r"C:\Users\sc813\Downloads\ffmpeg-8.0.1-essentials_build\ffmpeg-8.0.1-essentials_build\bin\ffmpeg.exe"
     if Path(_FFMPEG_KNOWN).exists():
         return _FFMPEG_KNOWN
     return None

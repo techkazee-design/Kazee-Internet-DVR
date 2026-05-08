@@ -9,6 +9,7 @@ Usage:
 
 import asyncio
 import logging
+import os
 import sys
 
 logging.basicConfig(
@@ -83,8 +84,12 @@ def start_server() -> None:
     import uvicorn
     from config import API_HOST, API_PORT
 
-    logger.info("Starting Internet DVR server on http://%s:%d", API_HOST, API_PORT)
-    uvicorn.run("api.app:app", host=API_HOST, port=API_PORT, reload=False)
+    # Railway injects PORT env var — use it if available
+    port = int(os.getenv("PORT", API_PORT))
+    host = "0.0.0.0"  # must bind to 0.0.0.0 on Railway
+
+    logger.info("Starting Kazee Internet DVR on http://%s:%d", host, port)
+    uvicorn.run("api.app:app", host=host, port=port, reload=False)
 
 
 if __name__ == "__main__":
