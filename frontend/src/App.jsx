@@ -14,11 +14,14 @@ import PremiumModal from "./components/PremiumModal";
 export const PremiumContext = createContext({ isPremium: false, openPremium: () => {} });
 export const usePremiumContext = () => useContext(PremiumContext);
 
+import ErrorBoundary from "./components/ErrorBoundary";
+
 export default function App() {
   const { isPremium, activate, deactivate } = usePremium();
   const [showPremium, setShowPremium] = useState(false);
 
   return (
+    <ErrorBoundary>
     <PremiumContext.Provider value={{ isPremium, openPremium: () => setShowPremium(true) }}>
       <div style={{ display: "flex", minHeight: "100vh" }}>
         <Sidebar isPremium={isPremium} onOpenPremium={() => setShowPremium(true)} onDeactivate={deactivate} />
@@ -113,5 +116,6 @@ export default function App() {
         )}
       </div>
     </PremiumContext.Provider>
+    </ErrorBoundary>
   );
 }
