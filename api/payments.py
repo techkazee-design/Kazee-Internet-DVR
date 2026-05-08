@@ -30,12 +30,15 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/payments", tags=["payments"])
 
 # ── Stripe config ─────────────────────────────────────────────────────────────
-stripe.api_key = os.getenv("STRIPE_SECRET_KEY", "")
-PUBLISHABLE_KEY   = os.getenv("STRIPE_PUBLISHABLE_KEY", "")
-WEBHOOK_SECRET    = os.getenv("STRIPE_WEBHOOK_SECRET", "")
-MONTHLY_PRICE_ID  = os.getenv("STRIPE_MONTHLY_PRICE_ID", "")
-YEARLY_PRICE_ID   = os.getenv("STRIPE_YEARLY_PRICE_ID", "")
-APP_URL           = os.getenv("APP_URL", "http://127.0.0.1:8000")
+# Read lazily so Railway env vars are available at request time
+def _stripe_key():
+    key = os.getenv("STRIPE_SECRET_KEY", "")
+    if key:
+        stripe.api_key = key
+    return key
+
+def _get(var: str) -> str:
+    return os.getenv(var, "")
 
 
 # ── Schemas ───────────────────────────────────────────────────────────────────
@@ -68,10 +71,23 @@ async def _get_or_create_sub(session: AsyncSession, email: str) -> Subscription:
 
 # ── Routes ────────────────────────────────────────────────────────────────────
 
+@router.get("/debug-env")
+async def debug_env():
+    """Check which Stripe env vars are set (values hidden)."""
+    return {
+        "STRIPE_SECRET_KEY":        "✅ set" if os.getenv("STRIPE_SECRET_KEY") else "❌ missing",
+        "STRIPE_PUBLISHABLE_KEY":   "✅ set" if os.getenv("STRIPE_PUBLISHABLE_KEY") else "❌ missing",
+        "STRIPE_WEBHOOK_SECRET":    "✅ set" if os.getenv("STRIPE_WEBHOOK_SECRET") else "❌ missing",
+        "STRIPE_MONTHLY_PRICE_ID":  os.getenv("STRIPE_MONTHLY_PRICE_ID", "❌ missing"),
+        "STRIPE_YEARLY_PRICE_ID":   os.getenv("STRIPE_YEARLY_PRICE_ID", "❌ missing"),
+        "APP_URL":                  os.getenv("APP_URL", "❌ missing"),
+    }
+
+
 @router.get("/config")
 async def get_config():
     """Return public Stripe key to the frontend."""
-    return {"publishable_key": PUBLISHABLE_KEY}
+    return {"publishable_key": _get("STRIPE_PUBLISHABLE_KEY")}
 
 
 @router.post("/create-checkout")
@@ -79,21 +95,18 @@ async def create_checkout(
     req: CheckoutRequest,
     session: Annotated[AsyncSession, Depends(get_session)],
 ):
-    """
-    Create a Stripe Checkout session and return the URL.
-    The user is redirected to Stripe's hosted payment page.
-    """
-    if not stripe.api_key:
+    secret_key = _stripe_key()
+    if not secret_key:
         raise HTTPException(status_code=503, detail="Stripe not configured. Set STRIPE_SECRET_KEY.")
 
-    price_id = MONTHLY_PRICE_ID if req.plan == "monthly" else YEARLY_PRICE_ID
+    price_id = _get("STRIPE_MONTHLY_PRICE_ID") if req.plan == "monthly" else _get("STRIPE_YEARLY_PRICE_ID")
     if not price_id:
-        raise HTTPException(status_code=503, detail=f"Stripe price ID for '{req.plan}' not configured.")
+        raise HTTPException(status_code=503, detail=f"Stripe price ID for '{req.plan}' not configured. Set STRIPE_MONTHLY_PRICE_ID or STRIPE_YEARLY_PRICE_ID in Railway Variables.")
 
+    app_url = _get("APP_URL") or "http://127.0.0.1:8000"
     sub = await _get_or_create_sub(session, req.email)
 
     try:
-        # Get or create Stripe customer
         if sub.stripe_customer_id:
             customer_id = sub.stripe_customer_id
         else:
@@ -107,8 +120,8 @@ async def create_checkout(
             payment_method_types=["card"],
             line_items=[{"price": price_id, "quantity": 1}],
             mode="subscription",
-            success_url=f"{APP_URL}/payment/success?session_id={{CHECKOUT_SESSION_ID}}",
-            cancel_url=f"{APP_URL}/payment/cancel",
+            success_url=f"{app_url}/payment/success?session_id={{CHECKOUT_SESSION_ID}}",
+            cancel_url=f"{app_url}/payment/cancel",
             metadata={"email": req.email, "plan": req.plan},
         )
         return {"checkout_url": checkout.url, "session_id": checkout.id}
@@ -170,9 +183,10 @@ async def stripe_webhook(request: Request):
     """
     payload = await request.body()
     sig_header = request.headers.get("stripe-signature", "")
+    webhook_secret = _get("STRIPE_WEBHOOK_SECRET")
 
     try:
-        event = stripe.Webhook.construct_event(payload, sig_header, WEBHOOK_SECRET)
+        event = stripe.Webhook.construct_event(payload, sig_header, webhook_secret)
     except stripe.errors.SignatureVerificationError:
         raise HTTPException(status_code=400, detail="Invalid webhook signature")
     except Exception as e:
