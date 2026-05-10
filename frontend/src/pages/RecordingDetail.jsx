@@ -30,6 +30,7 @@ export default function RecordingDetail() {
   const [rec, setRec]           = useState(null);
   const [loading, setLoading]   = useState(true);
   const [processing, setProcessing] = useState(null);
+  const [aiError, setAiError] = useState(null);
 
   useEffect(() => {
     fetch(`/api/recordings/${id}`)
@@ -40,15 +41,35 @@ export default function RecordingDetail() {
 
   async function runTranscribe() {
     setProcessing("transcribe");
-    const res = await fetch(`/api/recordings/${id}/transcribe`, { method: "POST" });
-    if (res.ok) setRec(await res.json());
+    setAiError(null);
+    try {
+      const res = await fetch(`/api/recordings/${id}/transcribe`, { method: "POST" });
+      if (res.ok) {
+        setRec(await res.json());
+      } else {
+        const err = await res.json();
+        setAiError(err.detail || "Transcription failed");
+      }
+    } catch (e) {
+      setAiError("Connection error during transcription");
+    }
     setProcessing(null);
   }
 
   async function runTag() {
     setProcessing("tag");
-    const res = await fetch(`/api/recordings/${id}/tag`, { method: "POST" });
-    if (res.ok) setRec(await res.json());
+    setAiError(null);
+    try {
+      const res = await fetch(`/api/recordings/${id}/tag`, { method: "POST" });
+      if (res.ok) {
+        setRec(await res.json());
+      } else {
+        const err = await res.json();
+        setAiError(err.detail || "Tagging failed");
+      }
+    } catch (e) {
+      setAiError("Connection error during tagging");
+    }
     setProcessing(null);
   }
 
@@ -125,6 +146,13 @@ export default function RecordingDetail() {
             {rec.description}
           </p>
         </Section>
+      )}
+
+      {/* AI error */}
+      {aiError && (
+        <div style={{ background: "#2a0a0a", border: "1px solid #7a1a1a", borderRadius: 10, padding: ".9rem 1.2rem", color: "#ff6b6b", fontSize: ".88rem", marginBottom: "1.2rem" }}>
+          ❌ {aiError}
+        </div>
       )}
 
       {/* Transcript */}

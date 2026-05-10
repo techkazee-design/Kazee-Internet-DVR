@@ -294,6 +294,32 @@ async def get_formats(url: str):
         raise HTTPException(status_code=500, detail=str(exc))
 
 
+@app.get("/api/ai/status")
+async def ai_status():
+    """Check which AI features are available on this server."""
+    whisper_ok = False
+    transformers_ok = False
+    try:
+        import whisper  # noqa
+        whisper_ok = True
+    except ModuleNotFoundError:
+        pass
+    try:
+        import transformers  # noqa
+        transformers_ok = True
+    except ModuleNotFoundError:
+        pass
+    return {
+        "transcription": whisper_ok,
+        "tagging": transformers_ok,
+        "whisper_model": os.getenv("DVR_WHISPER_MODEL", "base") if whisper_ok else None,
+        "message": (
+            "All AI features available" if (whisper_ok and transformers_ok)
+            else "Some AI features unavailable — see install instructions in README"
+        ),
+    }
+
+
 @app.post("/api/ai/parse", response_model=AIParseResponse)
 async def ai_parse_prompt(body: dict):
     """
@@ -504,22 +530,40 @@ else:
 # ── Internal helpers ──────────────────────────────────────────────────────────
 
 async def _run_transcription(session: AsyncSession, rec: Recording) -> None:
-    from ai.transcriber import transcribe
+    try:
+        from ai.transcriber import transcribe
+    except ModuleNotFoundError as exc:
+        logger.warning("Transcription unavailable — missing dependency: %s", exc)
+        raise HTTPException(
+            status_code=503,
+            detail="Transcription unavailable: openai-whisper is not installed. "
+                   "Run: pip install openai-whisper",
+        )
     try:
         transcript = await transcribe(rec.file_path)
         await update_recording(session, rec.id, transcript=transcript, transcribed_at=datetime.utcnow().isoformat())
         rec.transcript = transcript
-    except Exception:
+    except Exception as exc:
         logger.exception("Transcription failed for recording %d", rec.id)
+        raise HTTPException(status_code=500, detail=f"Transcription failed: {exc}")
 
 
 async def _run_tagging(session: AsyncSession, rec: Recording) -> None:
-    from ai.tagger import summarize, tag
+    try:
+        from ai.tagger import summarize, tag
+    except ModuleNotFoundError as exc:
+        logger.warning("Tagging unavailable — missing dependency: %s", exc)
+        raise HTTPException(
+            status_code=503,
+            detail="Tagging unavailable: transformers is not installed. "
+                   "Run: pip install transformers",
+        )
     try:
         summary = await summarize(rec.transcript)
         tags = await tag(rec.transcript)
         await update_recording(session, rec.id, summary=summary, tags=", ".join(tags), summarized_at=datetime.utcnow().isoformat())
         rec.summary = summary
         rec.tags = ", ".join(tags)
-    except Exception:
+    except Exception as exc:
         logger.exception("Tagging failed for recording %d", rec.id)
+        raise HTTPException(status_code=500, detail=f"Tagging failed: {exc}")
