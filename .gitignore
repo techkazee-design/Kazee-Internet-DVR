@@ -20,6 +20,10 @@ env/
 
 # ── Recordings (user media — never commit) ────────────────────────────────────
 recordings/
+# Incomplete download artifacts
+*.part
+*.live_chat.json
+*.ytdl
 
 # ── Node / Frontend ───────────────────────────────────────────────────────────
 frontend/node_modules/
