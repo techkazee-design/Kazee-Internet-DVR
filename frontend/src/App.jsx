@@ -9,6 +9,7 @@ import PaymentCancel from "./pages/PaymentCancel";
 import { usePremium } from "./hooks/usePremium";
 import { createContext, useContext, useState } from "react";
 import PremiumModal from "./components/PremiumModal";
+import logo from "./assets/logo.svg";
 
 // ── Premium context ───────────────────────────────────────────────────────────
 export const PremiumContext = createContext({ isPremium: false, openPremium: () => {} });
@@ -31,11 +32,7 @@ export default function App() {
           {/* ── Mobile top bar ── */}
           <div className="mobile-topbar" style={{ display: "none" }}>
             <div style={{ display: "flex", alignItems: "center", gap: ".7rem" }}>
-              <div style={{
-                width: 32, height: 32, borderRadius: 9,
-                background: "linear-gradient(135deg, #7c3aed, #db2777)",
-                display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1rem",
-              }}>📼</div>
+              <img src={logo} alt="Kazee DVR" style={{ width: 32, height: 32, borderRadius: 9, boxShadow: "0 2px 12px rgba(124,58,237,0.4)" }} />
               <span style={{ fontWeight: 900, fontSize: "1.1rem" }}>
                 <span className="grad-text">Kazee</span>
               </span>

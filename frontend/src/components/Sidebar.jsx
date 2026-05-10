@@ -1,4 +1,5 @@
 import { NavLink } from "react-router-dom";
+import logo from "../assets/logo.svg";
 
 const NAV = [
   { to: "/library",  icon: "⊞", label: "Library"    },
@@ -28,15 +29,15 @@ export default function Sidebar({ isPremium, onOpenPremium, onDeactivate }) {
           style={{
             width: 44, height: 44,
             borderRadius: 13,
-            background: "linear-gradient(135deg, #7c3aed, #db2777)",
-            display: "flex", alignItems: "center", justifyContent: "center",
-            fontSize: "1.4rem",
+            overflow: "hidden",
             marginBottom: "1rem",
             boxShadow: "0 4px 24px rgba(124,58,237,0.45)",
-            animation: "logoSpin 6s ease-in-out infinite",
             cursor: "default",
+            flexShrink: 0,
           }}
-        >📼</div>
+        >
+          <img src={logo} alt="Kazee DVR" style={{ width: "100%", height: "100%", display: "block" }} />
+        </div>
 
         <div style={{
           fontSize: "1.4rem",
