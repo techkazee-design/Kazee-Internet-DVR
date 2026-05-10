@@ -41,7 +41,12 @@ logger.info("ffmpeg: %s", FFMPEG_PATH or "NOT FOUND")
 # ── Format string builder ─────────────────────────────────────────────────────
 
 def build_format_string(quality: str = "best") -> str:
-    """Build yt-dlp format selector. Falls back to pre-merged if no ffmpeg."""
+    """
+    Build yt-dlp format selector.
+
+    Always ends with a plain 'best' fallback so platforms like TikTok,
+    Instagram, Twitter etc. that only offer pre-merged formats still work.
+    """
     if quality == "audio_only":
         if HAS_FFMPEG:
             return "bestaudio[ext=m4a]/bestaudio[ext=mp3]/bestaudio/best"
@@ -55,12 +60,15 @@ def build_format_string(quality: str = "best") -> str:
         return f"best[height<={quality}][ext=mp4]/best[height<={quality}]/best"
 
     if quality == "best":
-        return "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best"
+        # Try split streams first (YouTube), fall back to pre-merged (TikTok etc.)
+        return "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best[ext=mp4]/best"
 
     return (
         f"bestvideo[height<={quality}][ext=mp4]+bestaudio[ext=m4a]"
         f"/bestvideo[height<={quality}]+bestaudio"
+        f"/best[height<={quality}][ext=mp4]"
         f"/best[height<={quality}]"
+        f"/best"
     )
 
 
