@@ -5,6 +5,17 @@
       <stop offset="100%" stop-color="#db2777"/>
     </linearGradient>
   </defs>
-  <rect width="32" height="32" rx="7" fill="url(#bg)"/>
-  <text x="16" y="22" text-anchor="middle" font-family="'Arial Black', Arial, sans-serif" font-weight="900" font-size="18" fill="white">K</text>
+  <!-- Background rounded square -->
+  <rect width="32" height="32" rx="8" fill="url(#bg)"/>
+  <!-- White film reel left -->
+  <circle cx="10" cy="18" r="5.5" stroke="white" stroke-width="1.8" fill="none"/>
+  <circle cx="10" cy="18" r="1.8" fill="white"/>
+  <!-- White film reel right -->
+  <circle cx="22" cy="18" r="5.5" stroke="white" stroke-width="1.8" fill="none"/>
+  <circle cx="22" cy="18" r="1.8" fill="white"/>
+  <!-- Tape line connecting reels -->
+  <line x1="15.5" y1="15.5" x2="16.5" y2="15.5" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M 14 15 Q 16 13 18 15" stroke="white" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <!-- K lettermark top -->
+  <text x="16" y="11" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="9" fill="white">K</text>
 </svg>
