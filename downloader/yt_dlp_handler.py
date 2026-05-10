@@ -15,6 +15,7 @@ from typing import Any
 import yt_dlp
 
 from config import DOWNLOAD_DIR, YTDLP_OUTPUT_TEMPLATE
+from cookies import get_cookies_path
 
 logger = logging.getLogger(__name__)
 
@@ -90,17 +91,9 @@ def _build_ydl_opts(
         "abort_on_error": False,  # never abort — fall back gracefully
     }
 
-    # Pass cookies if file exists — bypasses YouTube bot detection on servers
-    cookies_path = os.getenv("DVR_COOKIES_FILE", "")
-    if not cookies_path:
-        # Try generating from hardcoded data
-        try:
-            from generate_cookies import write_cookies
-            cookies_path = write_cookies("/tmp/cookies.txt")
-            os.environ["DVR_COOKIES_FILE"] = cookies_path
-        except Exception as e:
-            logger.warning("Could not generate cookies: %s", e)
-    if cookies_path and Path(cookies_path).exists():
+    # Pass cookies if available — bypasses YouTube bot detection on servers
+    cookies_path = get_cookies_path()
+    if cookies_path:
         opts["cookiefile"] = cookies_path
         logger.info("Using cookies from: %s", cookies_path)
 
@@ -172,13 +165,22 @@ def _parse_time(t: str) -> float:
 
 # ── Metadata extraction ───────────────────────────────────────────────────────
 
+def _base_ydl_opts() -> dict:
+    """Minimal yt-dlp options shared by metadata/format extraction calls."""
+    opts: dict = {"quiet": True, "no_warnings": True}
+    cookies_path = get_cookies_path()
+    if cookies_path:
+        opts["cookiefile"] = cookies_path
+    return opts
+
+
 def _extract_info_sync(url: str) -> dict:
-    with yt_dlp.YoutubeDL({"quiet": True, "no_warnings": True}) as ydl:
+    with yt_dlp.YoutubeDL(_base_ydl_opts()) as ydl:
         return ydl.extract_info(url, download=False)
 
 
 def _extract_formats_sync(url: str) -> dict:
-    with yt_dlp.YoutubeDL({"quiet": True, "no_warnings": True}) as ydl:
+    with yt_dlp.YoutubeDL(_base_ydl_opts()) as ydl:
         info = ydl.extract_info(url, download=False)
 
     formats = info.get("formats", [])

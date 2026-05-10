@@ -64,6 +64,44 @@ All settings live in `config.py` and can be overridden with environment variable
 
 ---
 
+## YouTube Cookies (Required)
+
+YouTube blocks unauthenticated server requests. You must supply fresh cookies from a logged-in browser session.
+
+### Option A — Upload via the web UI (easiest)
+
+1. Install the **"Get cookies.txt LOCALLY"** browser extension ([Chrome](https://chrome.google.com/webstore/detail/get-cookiestxt-locally/cclelndahbckbenkjhflpdbgdldlbecc) / [Firefox](https://addons.mozilla.org/en-US/firefox/addon/cookies-txt/))
+2. Visit **youtube.com** while logged in
+3. Click the extension → **Export** → save as `cookies.txt`
+4. Go to `POST /api/cookies/upload` (or use the Settings page) and upload the file
+5. Check status at `GET /api/cookies/status`
+
+### Option B — Environment variable (Railway / Docker)
+
+Base64-encode your `cookies.txt` and set it as `YOUTUBE_COOKIES`:
+
+```bash
+# Linux / Mac
+base64 cookies.txt | tr -d '\n'   # copy the output
+
+# Windows (PowerShell)
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("cookies.txt"))
+```
+
+Paste the result as the `YOUTUBE_COOKIES` environment variable in Railway → Variables.
+
+### Option C — Local file
+
+Drop `cookies.txt` in the project root. It will be picked up automatically.
+
+### Cookie priority order
+
+`DVR_COOKIES_FILE` env var → `YOUTUBE_COOKIES` env var (base64) → `cookies.txt` in project root → no cookies (may fail)
+
+> **Note:** YouTube session cookies expire. If downloads start failing with "Sign in" errors, export and re-upload fresh cookies.
+
+---
+
 ## REST API
 
 | Method | Path | Description |

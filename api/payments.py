@@ -74,6 +74,10 @@ async def _get_or_create_sub(session: AsyncSession, email: str) -> Subscription:
 @router.get("/debug-env")
 async def debug_env():
     """Check which env vars are set (values hidden)."""
+    from cookies import get_cookies_path
+    from pathlib import Path as _Path
+    cookies_path = get_cookies_path()
+    cookies_ok = bool(cookies_path and _Path(cookies_path).exists())
     return {
         "STRIPE_SECRET_KEY":        "✅ set" if os.getenv("STRIPE_SECRET_KEY") else "❌ missing",
         "STRIPE_PUBLISHABLE_KEY":   "✅ set" if os.getenv("STRIPE_PUBLISHABLE_KEY") else "❌ missing",
@@ -82,6 +86,8 @@ async def debug_env():
         "STRIPE_YEARLY_PRICE_ID":   os.getenv("STRIPE_YEARLY_PRICE_ID", "❌ missing"),
         "APP_URL":                  os.getenv("APP_URL", "❌ missing"),
         "YOUTUBE_COOKIES":          "✅ set" if os.getenv("YOUTUBE_COOKIES") else "❌ missing",
+        "DVR_COOKIES_FILE":         os.getenv("DVR_COOKIES_FILE", "❌ missing"),
+        "cookies_resolved":         f"✅ {cookies_path}" if cookies_ok else "❌ no valid cookies.txt found",
     }
 
 

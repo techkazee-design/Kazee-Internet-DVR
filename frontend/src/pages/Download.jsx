@@ -202,7 +202,7 @@ export default function Download() {
         const recsRes = await fetch("/api/recordings");
         if (recsRes.ok) {
           const recs = await recsRes.json();
-          if (recs.length > 0) setResult(recs[0]);
+          if (Array.isArray(recs) && recs.length > 0) setResult(recs[0]);
         }
       }
 
@@ -300,7 +300,7 @@ export default function Download() {
                       {qualityRequiresPremium(o.value) && !isPremium ? `👑 ${o.label}` : o.label}
                     </option>
                   ))}
-                  {formats?.resolutions?.map(r => (
+                  {(Array.isArray(formats?.resolutions) ? formats.resolutions : []).map(r => (
                     <option key={`r${r}`} value={String(r)}>
                       {qualityRequiresPremium(String(r)) && !isPremium ? `👑 ${r}p (available)` : `${r}p (available)`}
                     </option>

@@ -83,12 +83,19 @@ async def cli_download(url: str, run_ai: bool = False) -> None:
 def start_server() -> None:
     import uvicorn
     from config import API_HOST, API_PORT
+    from cookies import get_cookies_path
 
-    # Generate cookies file from hardcoded data (avoids Git line ending issues)
-    from generate_cookies import write_cookies
-    cookies_path = write_cookies("/tmp/cookies.txt")
-    os.environ["DVR_COOKIES_FILE"] = cookies_path
-    logger.info("Cookies generated at %s", cookies_path)
+    # Resolve cookies at startup — cookies.py will validate DVR_COOKIES_FILE,
+    # delete it if bad, then fall through to YOUTUBE_COOKIES or cookies.txt.
+    cookies_path = get_cookies_path()
+    if cookies_path:
+        logger.info("Cookies ready at %s", cookies_path)
+    else:
+        logger.warning(
+            "No cookies configured — YouTube may block requests. "
+            "Set YOUTUBE_COOKIES (base64) or DVR_COOKIES_FILE env var, "
+            "or place cookies.txt in the project root."
+        )
 
     # Railway injects PORT env var — use it if available
     port = int(os.getenv("PORT", API_PORT))

@@ -11,7 +11,7 @@ export default function Dashboard() {
   useEffect(() => {
     fetch("/api/recordings")
       .then(r => r.json())
-      .then(d => { setRecordings(d); setLoading(false); })
+      .then(d => { setRecordings(Array.isArray(d) ? d : []); setLoading(false); })
       .catch(() => setLoading(false));
   }, []);
 

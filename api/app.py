@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, UploadFile, File
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from database.db import get_session, init_db, list_recordings, get_recording, update_recording, create_recording, AsyncSessionLocal
 from database.models import Recording
 from api.payments import router as payments_router
+from cookies import get_cookies_path, invalidate_cache as invalidate_cookies_cache
 
 logger = logging.getLogger(__name__)
 FRONTEND_DIST = Path(__file__).parent.parent / "frontend" / "dist"
@@ -197,6 +198,86 @@ async def search_content(
         raise HTTPException(status_code=500, detail=str(exc))
 
 
+# ── Cookie management ─────────────────────────────────────────────────────────
+
+@app.get("/api/cookies/status")
+async def cookies_status():
+    """Check whether a valid cookies.txt is loaded."""
+    path = get_cookies_path()
+    if path and Path(path).exists():
+        import time
+        stat = Path(path).stat()
+        age_hours = round((time.time() - stat.st_mtime) / 3600, 1)
+        return {
+            "status": "ok",
+            "path": path,
+            "size_bytes": stat.st_size,
+            "age_hours": age_hours,
+            "source": _cookie_source(),
+        }
+    return {
+        "status": "missing",
+        "message": (
+            "No cookies.txt found. YouTube downloads will likely fail. "
+            "Upload a fresh cookies.txt via POST /api/cookies/upload, "
+            "or set the YOUTUBE_COOKIES env var (base64-encoded)."
+        ),
+    }
+
+
+@app.post("/api/cookies/upload")
+async def cookies_upload(file: UploadFile = File(...)):
+    """
+    Upload a fresh cookies.txt (Netscape format) exported from your browser.
+    The file is saved to disk and the cookie cache is invalidated immediately.
+
+    How to export:
+      1. Install 'Get cookies.txt LOCALLY' browser extension
+      2. Visit youtube.com while logged in
+      3. Click the extension → Export → save as cookies.txt
+      4. Upload here
+    """
+    content = await file.read()
+    text = content.decode("utf-8", errors="replace")
+
+    # Basic validation — must look like a Netscape cookie file
+    if "youtube.com" not in text:
+        raise HTTPException(
+            status_code=400,
+            detail="File does not appear to contain YouTube cookies. "
+                   "Make sure you exported from youtube.com.",
+        )
+
+    # Write to a stable path and update the env var
+    import platform, tempfile
+    if platform.system() != "Windows":
+        dest = "/tmp/yt_cookies.txt"
+    else:
+        dest = str(Path(tempfile.gettempdir()) / "yt_cookies.txt")
+
+    with open(dest, "wb") as f:
+        f.write(text.replace("\r\n", "\n").encode("utf-8"))
+
+    os.environ["DVR_COOKIES_FILE"] = dest
+    invalidate_cookies_cache()
+    # Re-resolve so the new file is picked up immediately
+    new_path = get_cookies_path()
+
+    logger.info("Cookies updated via upload → %s", new_path)
+    return {"status": "ok", "path": new_path, "size_bytes": Path(dest).stat().st_size}
+
+
+def _cookie_source() -> str:
+    if os.getenv("DVR_COOKIES_FILE"):
+        return "DVR_COOKIES_FILE env var"
+    if os.getenv("YOUTUBE_COOKIES"):
+        return "YOUTUBE_COOKIES env var (base64)"
+    root = Path(__file__).parent.parent / "cookies.txt"
+    if root.exists():
+        return "project root cookies.txt"
+    return "unknown"
+
+
 @app.get("/api/formats", response_model=FormatsResponse)
 async def get_formats(url: str):
     """
@@ -358,6 +439,7 @@ async def download_file(
         filename=file_path.name,
         media_type=media_type,
     )
+@app.get("/api/recordings", response_model=list[RecordingOut])
 async def get_recordings(session: Annotated[AsyncSession, Depends(get_session)]):
     return await list_recordings(session)
 

@@ -9,20 +9,31 @@ from pathlib import Path
 
 import yt_dlp
 
+from cookies import get_cookies_path
+
 logger = logging.getLogger(__name__)
 
 DEFAULT_COUNT = 12
 
 SOURCE_PREFIXES = {
     "youtube":    "ytsearch",
-    "music":      "ytmsearch",
     "soundcloud": "scsearch",
 }
 
+# YouTube Music doesn't have a working yt-dlp search prefix in newer versions.
+# We fall back to a regular YouTube search scoped to music content instead.
+MUSIC_FALLBACK = True
+
 
 def _search_sync(query: str, source: str = "youtube", count: int = DEFAULT_COUNT) -> list[dict]:
-    prefix = SOURCE_PREFIXES.get(source, "ytsearch")
-    search_query = f"{prefix}{count}:{query}"
+    # YouTube Music search prefix is broken in newer yt-dlp — fall back to
+    # a regular YouTube search with "music" appended to the query.
+    if source == "music":
+        prefix = SOURCE_PREFIXES["youtube"]
+        search_query = f"{prefix}{count}:{query} music"
+    else:
+        prefix = SOURCE_PREFIXES.get(source, "ytsearch")
+        search_query = f"{prefix}{count}:{query}"
 
     opts = {
         "quiet": False,          # show errors in logs
@@ -33,18 +44,9 @@ def _search_sync(query: str, source: str = "youtube", count: int = DEFAULT_COUNT
         "noplaylist": False,
     }
 
-    # Get cookies path — generate fresh if needed
-    cookies_path = os.getenv("DVR_COOKIES_FILE", "")
-    if not cookies_path:
-        try:
-            from generate_cookies import write_cookies
-            cookies_path = write_cookies("/tmp/cookies.txt")
-            os.environ["DVR_COOKIES_FILE"] = cookies_path
-            logger.info("Generated cookies at %s", cookies_path)
-        except Exception as e:
-            logger.warning("Could not generate cookies: %s", e)
-
-    if cookies_path and Path(cookies_path).exists():
+    # Get cookies path from central resolver
+    cookies_path = get_cookies_path()
+    if cookies_path:
         opts["cookiefile"] = cookies_path
         logger.info("Search using cookies from %s", cookies_path)
     else:
