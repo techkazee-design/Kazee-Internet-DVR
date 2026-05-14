@@ -37,6 +37,9 @@ frontend/node_modules/
 # For Railway: set YOUTUBE_COOKIES env var (base64-encoded cookies.txt content).
 cookies.txt
 cookies_b64.txt
+# Redeem codes — keep private
+*.txt
+!README.md
 
 # ── OS files ──────────────────────────────────────────────────────────────────
 .DS_Store
