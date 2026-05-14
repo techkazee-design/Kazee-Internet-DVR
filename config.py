@@ -15,8 +15,20 @@ DOWNLOAD_DIR = Path(os.getenv("DVR_DOWNLOAD_DIR", _default_download))
 DOWNLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 # ── Database ──────────────────────────────────────────────────────────────────
-_default_db = "sqlite+aiosqlite:////tmp/dvr.db" if os.getenv("RAILWAY_ENVIRONMENT") else f"sqlite+aiosqlite:///{BASE_DIR / 'dvr.db'}"
-DATABASE_URL = os.getenv("DVR_DATABASE_URL", _default_db)
+# Railway injects DATABASE_URL as postgres://... — convert to async SQLAlchemy URL
+_raw_db = os.getenv("DATABASE_URL", "")
+if _raw_db.startswith("postgres://"):
+    # SQLAlchemy requires postgresql+asyncpg://
+    _raw_db = _raw_db.replace("postgres://", "postgresql+asyncpg://", 1)
+elif _raw_db.startswith("postgresql://") and "+asyncpg" not in _raw_db:
+    _raw_db = _raw_db.replace("postgresql://", "postgresql+asyncpg://", 1)
+
+if _raw_db:
+    DATABASE_URL = _raw_db
+elif os.getenv("RAILWAY_ENVIRONMENT"):
+    DATABASE_URL = "sqlite+aiosqlite:////tmp/dvr.db"
+else:
+    DATABASE_URL = f"sqlite+aiosqlite:///{BASE_DIR / 'dvr.db'}"
 
 # ── yt-dlp defaults ───────────────────────────────────────────────────────────
 # Use a single pre-merged file so ffmpeg is not required.
