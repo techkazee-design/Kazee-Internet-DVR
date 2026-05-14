@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from database.db import get_session, init_db, list_recordings, get_recording, update_recording, create_recording, AsyncSessionLocal
 from database.models import Recording
 from api.payments import router as payments_router
+from api.redeem import router as redeem_router
 from cookies import get_cookies_path, invalidate_cache as invalidate_cookies_cache
 
 logger = logging.getLogger(__name__)
@@ -44,6 +45,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Internet DVR", version="2.0.0", lifespan=lifespan)
 app.include_router(payments_router)
+app.include_router(redeem_router)
 
 
 # ── Pydantic schemas ──────────────────────────────────────────────────────────
