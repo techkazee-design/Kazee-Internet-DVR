@@ -3,7 +3,7 @@ import logo from "../assets/logo.svg";
 
 const NAV = [
   { to: "/library",  icon: "▦",  label: "Library",    desc: "Your recordings" },
-  { to: "/search",   icon: "◎",  label: "Search Hub", desc: "Find & download" },
+  { to: "/search",   icon: "◎",  label: "Search Hub", desc: "Find, watch & save" },
   { to: "/download", icon: "↓",  label: "Direct URL", desc: "Paste any link"  },
 ];
 
