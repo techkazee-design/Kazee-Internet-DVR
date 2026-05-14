@@ -38,6 +38,40 @@ HAS_FFMPEG  = FFMPEG_PATH is not None
 logger.info("ffmpeg: %s", FFMPEG_PATH or "NOT FOUND")
 
 
+# ── Node.js detection (for yt-dlp EJS/JS challenge solver) ───────────────────
+
+def _find_node() -> str | None:
+    """
+    Find the Node.js binary. yt-dlp needs this to solve YouTube's JS challenges
+    (n-parameter and signature decryption). Without it, many YouTube downloads fail.
+
+    yt-dlp's own runtime detection sometimes misses Node on Windows when running
+    as a Python module, so we locate it explicitly and pass it via js_runtimes.
+    """
+    # 1. Explicit env var override
+    explicit = os.getenv("DVR_NODE_PATH", "").strip()
+    if explicit and Path(explicit).exists():
+        return explicit
+
+    # 2. shutil.which — works when node is on PATH
+    found = shutil.which("node")
+    if found:
+        return found
+
+    # 3. Common Windows install locations
+    for candidate in [
+        r"C:\Program Files\nodejs\node.exe",
+        r"C:\Program Files (x86)\nodejs\node.exe",
+    ]:
+        if Path(candidate).exists():
+            return candidate
+
+    return None
+
+NODE_PATH = _find_node()
+logger.info("node: %s", NODE_PATH or "NOT FOUND — YouTube JS challenges may fail")
+
+
 # ── Format string builder ─────────────────────────────────────────────────────
 
 def build_format_string(quality: str = "best") -> str:
@@ -98,6 +132,10 @@ def _build_ydl_opts(
         "writethumbnail": False,
         "abort_on_error": False,  # never abort — fall back gracefully
     }
+
+    # Pass Node.js path so yt-dlp can solve YouTube's JS challenges (n-param + sig)
+    if NODE_PATH:
+        opts["js_runtimes"] = [("node", NODE_PATH)]
 
     # Pass cookies if available — bypasses YouTube bot detection on servers
     cookies_path = get_cookies_path()
@@ -183,6 +221,8 @@ def _parse_time(t: str) -> float:
 def _base_ydl_opts() -> dict:
     """Minimal yt-dlp options shared by metadata/format extraction calls."""
     opts: dict = {"quiet": True, "no_warnings": True}
+    if NODE_PATH:
+        opts["js_runtimes"] = [("node", NODE_PATH)]
     cookies_path = get_cookies_path()
     if cookies_path:
         opts["cookiefile"] = cookies_path
