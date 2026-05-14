@@ -17,6 +17,28 @@ function fmtViews(n) {
   return n+" views";
 }
 
+/** Resolve an 11-char YouTube id for embeds (watch URL, shorts, music.youtube.com, youtu.be). */
+function getYoutubeVideoId(item) {
+  const id = item?.id;
+  const sid = id != null && id !== "" ? String(id).trim() : "";
+  if (sid && /^[\w-]{11}$/.test(sid)) return sid;
+  const url = item?.url || "";
+  try {
+    const u = new URL(url);
+    if (u.hostname === "youtu.be" || u.hostname.endsWith(".youtu.be")) {
+      const p = u.pathname.replace(/^\//, "").split("/")[0];
+      if (p && /^[\w-]{11}$/.test(p)) return p;
+    }
+    if (u.hostname.includes("youtube.com") || u.hostname.includes("youtube-nocookie.com")) {
+      const v = u.searchParams.get("v");
+      if (v && /^[\w-]{11}$/.test(v)) return v;
+      const m = u.pathname.match(/^\/(shorts|embed|live)\/([\w-]{11})/);
+      if (m && m[2]) return m[2];
+    }
+  } catch (_) { /* invalid URL */ }
+  return null;
+}
+
 // ── Source tabs ───────────────────────────────────────────────────────────────
 const SOURCES = [
   { id: "youtube",    label: "YouTube",        icon: "▶", color: "#ff0000" },
@@ -32,6 +54,82 @@ const QUALITY_OPTIONS = [
   { value: "360",        label: "360p" },
   { value: "audio_only", label: "Audio only (MP3)" },
 ];
+
+// ── In-browser preview (official embeds; no server download required) ───────
+function PlayModal({ item, onClose }) {
+  const ytId = item.source === "soundcloud" ? null : getYoutubeVideoId(item);
+  const scUrl = item.source === "soundcloud" && item.url ? item.url : null;
+
+  return (
+    <div
+      className="modal-backdrop"
+      style={{
+        position: "fixed", inset: 0, zIndex: 1000,
+        background: "rgba(0,0,0,0.75)", backdropFilter: "blur(8px)",
+        display: "flex", alignItems: "center", justifyContent: "center",
+        padding: "1rem",
+      }}
+      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div
+        className="modal-content"
+        style={{
+          background: "#111122", border: "1px solid rgba(255,255,255,0.1)",
+          borderRadius: 18, width: "100%", maxWidth: ytId ? 960 : 520,
+          overflow: "hidden", boxShadow: "0 24px 80px rgba(0,0,0,0.6)",
+        }}
+      >
+        <div style={{ padding: "1rem 1.25rem", borderBottom: "1px solid rgba(255,255,255,0.08)", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "1rem" }}>
+          <div style={{ minWidth: 0 }}>
+            <h3 style={{ fontWeight: 700, fontSize: "1rem", lineHeight: 1.35, margin: 0 }}>{item.title}</h3>
+            {item.uploader && <div style={{ fontSize: ".8rem", color: "var(--text-muted)", marginTop: ".35rem" }}>{item.uploader}</div>}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            style={{
+              flexShrink: 0, width: 36, height: 36, borderRadius: 10,
+              border: "1px solid rgba(255,255,255,0.12)", background: "rgba(255,255,255,0.06)",
+              color: "var(--text-muted)", fontSize: "1.1rem", cursor: "pointer", lineHeight: 1,
+            }}
+          >×</button>
+        </div>
+
+        {ytId && (
+          <div style={{ position: "relative", width: "100%", aspectRatio: "16/9", background: "#000" }}>
+            <iframe
+              title={item.title}
+              src={`https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&rel=0`}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+              style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0, display: "block" }}
+            />
+          </div>
+        )}
+
+        {!ytId && scUrl && (
+          <div style={{ padding: "1rem", background: "#0a0a14" }}>
+            <iframe
+              title={item.title}
+              width="100%"
+              height={300}
+              allow="autoplay"
+              src={`https://w.soundcloud.com/player/?url=${encodeURIComponent(scUrl)}&color=%237c3aed&auto_play=true&hide_related=false&show_comments=false&show_user=true&show_reposts=false&show_teaser=false&visual=true`}
+              style={{ display: "block", border: "none", borderRadius: 12 }}
+            />
+          </div>
+        )}
+
+        {!ytId && !scUrl && (
+          <div style={{ padding: "2rem 1.5rem", textAlign: "center", color: "var(--text-muted)", fontSize: ".9rem" }}>
+            Preview is not available for this result. You can still download it if the source supports saving.
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 // ── Download modal ────────────────────────────────────────────────────────────
 function DownloadModal({ item, onClose, onDownload }) {
@@ -216,22 +314,27 @@ function DownloadModal({ item, onClose, onDownload }) {
 }
 
 // ── Result card ───────────────────────────────────────────────────────────────
-function ResultCard({ item, onSelect }) {
+function ResultCard({ item, onPlay, onDownload }) {
   const dur = fmtDuration(item.duration);
   const views = fmtViews(item.view_count);
 
   return (
     <div
-      onClick={() => onSelect(item)}
       className="result-card"
       style={{
         background: "var(--surface)", border: "1px solid var(--border)",
-        borderRadius: 14, overflow: "hidden", cursor: "pointer",
+        borderRadius: 14, overflow: "hidden",
         display: "flex", flexDirection: "column",
       }}
     >
-      {/* Thumbnail */}
-      <div style={{ position: "relative", aspectRatio: "16/9", background: "#0d0d1a", overflow: "hidden" }}>
+      {/* Thumbnail — click to watch in-app */}
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={() => onPlay(item)}
+        onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPlay(item); } }}
+        style={{ position: "relative", aspectRatio: "16/9", background: "#0d0d1a", overflow: "hidden", cursor: "pointer" }}
+      >
         {item.thumbnail ? (
           <img src={item.thumbnail} alt={item.title} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
         ) : (
@@ -246,21 +349,17 @@ function ResultCard({ item, onSelect }) {
             fontSize: ".68rem", fontWeight: 700, padding: "2px 6px", borderRadius: 4,
           }}>{dur}</div>
         )}
-        {/* Play overlay */}
         <div style={{
           position: "absolute", inset: 0,
-          background: "rgba(124,58,237,0.0)",
+          background: "rgba(0,0,0,0.35)",
           display: "flex", alignItems: "center", justifyContent: "center",
-          transition: "background .18s",
-          fontSize: "2.5rem",
+          opacity: 0, transition: "opacity .18s",
+          fontSize: "2.75rem",
         }}
-          onMouseEnter={e => e.currentTarget.style.background = "rgba(124,58,237,0.25)"}
-          onMouseLeave={e => e.currentTarget.style.background = "rgba(124,58,237,0)"}
+          onMouseEnter={e => { e.currentTarget.style.opacity = 1; }}
+          onMouseLeave={e => { e.currentTarget.style.opacity = 0; }}
         >
-          <span style={{ opacity: 0, transition: "opacity .18s" }}
-            onMouseEnter={e => { e.currentTarget.style.opacity = 1; }}
-            onMouseLeave={e => { e.currentTarget.style.opacity = 0; }}
-          >⬇</span>
+          <span style={{ filter: "drop-shadow(0 2px 8px rgba(0,0,0,0.6))" }} aria-hidden>▶</span>
         </div>
       </div>
 
@@ -279,11 +378,23 @@ function ResultCard({ item, onSelect }) {
           <div style={{ fontSize: ".72rem", color: "var(--text-muted)" }}>{views}</div>
         )}
 
-        <button
-          className="btn-primary"
-          style={{ marginTop: ".6rem", padding: ".45rem", fontSize: ".78rem", width: "100%" }}
-          onClick={e => { e.stopPropagation(); onSelect(item); }}
-        >⬇ Download</button>
+        <div style={{ display: "flex", gap: ".45rem", marginTop: ".6rem" }}>
+          <button
+            type="button"
+            className="btn-primary"
+            style={{ flex: 1, padding: ".45rem", fontSize: ".78rem" }}
+            onClick={() => onPlay(item)}
+          >▶ Watch</button>
+          <button
+            type="button"
+            style={{
+              flex: 1, padding: ".45rem", fontSize: ".78rem",
+              background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.14)",
+              borderRadius: 10, color: "var(--text)", fontWeight: 600, cursor: "pointer",
+            }}
+            onClick={() => onDownload(item)}
+          >⬇ Save</button>
+        </div>
       </div>
     </div>
   );
@@ -298,7 +409,18 @@ export default function SearchHub() {
   const [searched, setSearched] = useState(false);
   const [searchError, setSearchError] = useState(null);
   const [selected, setSelected] = useState(null);
+  const [playItem, setPlayItem] = useState(null);
   const inputRef = useRef();
+
+  function openPlay(item) {
+    setSelected(null);
+    setPlayItem(item);
+  }
+
+  function openDownload(item) {
+    setPlayItem(null);
+    setSelected(item);
+  }
 
   async function doSearch(e, overrideQuery) {
     e?.preventDefault();
@@ -342,7 +464,7 @@ export default function SearchHub() {
           <span className="grad-text">Kazee</span> Search Hub
         </h1>
         <p style={{ color: "var(--text-muted)", fontSize: "1rem", maxWidth: 480, margin: "0 auto" }}>
-          Search and download videos, music & audio from YouTube, YouTube Music and SoundCloud — all in one place.
+          Search, watch, and download videos, music & audio from YouTube, YouTube Music and SoundCloud — all in one place.
         </p>
       </div>
 
@@ -476,10 +598,15 @@ export default function SearchHub() {
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: "1rem" }} className="stagger">
             {results.map(item => (
-              <ResultCard key={item.id || item.url} item={item} onSelect={setSelected} />
+              <ResultCard key={item.id || item.url} item={item} onPlay={openPlay} onDownload={openDownload} />
             ))}
           </div>
         </>
+      )}
+
+      {/* ── Watch in browser ── */}
+      {playItem && (
+        <PlayModal item={playItem} onClose={() => setPlayItem(null)} />
       )}
 
       {/* ── Download modal ── */}
