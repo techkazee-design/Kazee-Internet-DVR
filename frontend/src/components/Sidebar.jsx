@@ -1,5 +1,7 @@
 import { NavLink } from "react-router-dom";
+import { useEffect, useState } from "react";
 import logo from "../assets/logo.svg";
+import CookieManager from "./CookieManager";
 
 const NAV = [
   { to: "/library",  icon: "▦",  label: "Library",    desc: "Your recordings" },
@@ -8,6 +10,31 @@ const NAV = [
 ];
 
 export default function Sidebar({ isPremium, onOpenPremium, onDeactivate }) {
+  const [cookieStatus, setCookieStatus] = useState(null); // null | "ok" | "stale" | "missing"
+  const [showCookieMgr, setShowCookieMgr] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/cookies/status")
+      .then(r => r.json())
+      .then(data => {
+        if (data.status === "ok") {
+          setCookieStatus(data.age_hours > 48 ? "stale" : "ok");
+        } else {
+          setCookieStatus("missing");
+        }
+      })
+      .catch(() => setCookieStatus("missing"));
+  }, []);
+
+  const cookieDotColor = cookieStatus === "ok" ? "#22c55e"
+    : cookieStatus === "stale" ? "#f97316"
+    : cookieStatus === "missing" ? "#ef4444"
+    : "transparent";
+
+  const cookieTip = cookieStatus === "ok" ? "Cookies active — click to manage"
+    : cookieStatus === "stale" ? "Cookies stale — click to refresh"
+    : cookieStatus === "missing" ? "No cookies — YouTube may block downloads"
+    : "";
   return (
     <aside style={{
       position: "fixed", top: 0, left: 0, bottom: 0,
@@ -40,15 +67,42 @@ export default function Sidebar({ isPremium, onOpenPremium, onDeactivate }) {
           </div>
         </div>
 
-        {/* Version pill */}
-        <div style={{
-          display: "inline-flex", alignItems: "center", gap: ".4rem",
-          background: "rgba(124,58,237,0.1)", border: "1px solid rgba(124,58,237,0.2)",
-          borderRadius: 20, padding: "3px 10px",
-          fontSize: ".65rem", color: "#a78bfa", fontWeight: 600,
-        }}>
-          <span className="pulse-dot" style={{ width: 5, height: 5 }} />
-          v2.0 Live
+        {/* Version pill + cookie dot */}
+        <div style={{ display: "flex", alignItems: "center", gap: ".5rem", flexWrap: "wrap" }}>
+          <div style={{
+            display: "inline-flex", alignItems: "center", gap: ".4rem",
+            background: "rgba(124,58,237,0.1)", border: "1px solid rgba(124,58,237,0.2)",
+            borderRadius: 20, padding: "3px 10px",
+            fontSize: ".65rem", color: "#a78bfa", fontWeight: 600,
+          }}>
+            <span className="pulse-dot" style={{ width: 5, height: 5 }} />
+            v2.0 Live
+          </div>
+
+          {/* Cookie health indicator — only shown when status is known */}
+          {cookieStatus && (
+            <button
+              title={cookieTip}
+              onClick={() => setShowCookieMgr(true)}
+              style={{
+                display: "inline-flex", alignItems: "center", gap: ".35rem",
+                background: "rgba(255,255,255,0.05)", border: `1px solid ${cookieDotColor}44`,
+                borderRadius: 20, padding: "3px 9px",
+                fontSize: ".65rem", color: cookieDotColor, fontWeight: 600,
+                cursor: "pointer", transition: "all .2s",
+              }}
+              onMouseEnter={e => { e.currentTarget.style.background = `${cookieDotColor}18`; }}
+              onMouseLeave={e => { e.currentTarget.style.background = "rgba(255,255,255,0.05)"; }}
+            >
+              <span style={{
+                width: 6, height: 6, borderRadius: "50%",
+                background: cookieDotColor, flexShrink: 0,
+                boxShadow: `0 0 6px ${cookieDotColor}`,
+                animation: cookieStatus === "ok" ? "pulseDot 1.8s ease-in-out infinite" : "none",
+              }} />
+              {cookieStatus === "ok" ? "Auth OK" : cookieStatus === "stale" ? "Stale" : "No Auth"}
+            </button>
+          )}
         </div>
       </div>
 
@@ -159,6 +213,8 @@ export default function Sidebar({ isPremium, onOpenPremium, onDeactivate }) {
           </button>
         )}
       </div>
+      {/* ── Cookie Manager modal ── */}
+      {showCookieMgr && <CookieManager onClose={() => setShowCookieMgr(false)} />}
     </aside>
   );
 }

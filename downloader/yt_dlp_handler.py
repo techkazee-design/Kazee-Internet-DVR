@@ -15,7 +15,7 @@ from typing import Any
 import yt_dlp
 
 from config import DOWNLOAD_DIR, YTDLP_OUTPUT_TEMPLATE
-from cookies import get_cookies_path
+from cookies import get_cookies_path, get_cookies_from_browser_arg
 
 logger = logging.getLogger(__name__)
 
@@ -104,6 +104,13 @@ def _build_ydl_opts(
     if cookies_path:
         opts["cookiefile"] = cookies_path
         logger.info("Using cookies from: %s", cookies_path)
+    else:
+        # Fallback: pull live cookies from a locally installed browser
+        # (only works on local dev machines, not Railway)
+        browser = get_cookies_from_browser_arg()
+        if browser:
+            opts["cookiesfrombrowser"] = (browser,)
+            logger.info("Using cookies from browser: %s", browser)
 
     if HAS_FFMPEG:
         ffmpeg_dir = str(Path(FFMPEG_PATH).parent)
@@ -179,6 +186,10 @@ def _base_ydl_opts() -> dict:
     cookies_path = get_cookies_path()
     if cookies_path:
         opts["cookiefile"] = cookies_path
+    else:
+        browser = get_cookies_from_browser_arg()
+        if browser:
+            opts["cookiesfrombrowser"] = (browser,)
     return opts
 
 

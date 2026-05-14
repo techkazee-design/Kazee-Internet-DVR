@@ -24,7 +24,7 @@ from database.db import get_session, init_db, list_recordings, get_recording, up
 from database.models import Recording
 from api.payments import router as payments_router
 from api.redeem import router as redeem_router
-from cookies import get_cookies_path, invalidate_cache as invalidate_cookies_cache
+from cookies import get_cookies_path, invalidate_cache as invalidate_cookies_cache, get_cookies_from_browser_arg
 
 logger = logging.getLogger(__name__)
 FRONTEND_DIST = Path(__file__).parent.parent / "frontend" / "dist"
@@ -217,12 +217,24 @@ async def cookies_status():
             "age_hours": age_hours,
             "source": _cookie_source(),
         }
+
+    # Check if browser fallback is configured
+    browser = get_cookies_from_browser_arg()
+    if browser:
+        return {
+            "status": "browser",
+            "message": f"No cookies.txt found, but browser fallback is configured ({browser}). "
+                       "Cookies will be pulled live from your browser on each download.",
+            "source": f"browser:{browser}",
+        }
+
     return {
         "status": "missing",
         "message": (
             "No cookies.txt found. YouTube downloads will likely fail. "
-            "Upload a fresh cookies.txt via POST /api/cookies/upload, "
-            "or set the YOUTUBE_COOKIES env var (base64-encoded)."
+            "Upload a fresh cookies.txt via the Cookie Manager, "
+            "or set the YOUTUBE_COOKIES env var (base64-encoded), "
+            "or set DVR_COOKIES_BROWSER=chrome for local browser extraction."
         ),
     }
 
