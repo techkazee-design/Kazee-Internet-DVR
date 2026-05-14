@@ -78,6 +78,8 @@ async def debug_env():
     from pathlib import Path as _Path
     cookies_path = get_cookies_path()
     cookies_ok = bool(cookies_path and _Path(cookies_path).exists())
+    import os as _os
+    db_url = _os.getenv("DATABASE_URL", "")
     return {
         "STRIPE_SECRET_KEY":        "✅ set" if os.getenv("STRIPE_SECRET_KEY") else "❌ missing",
         "STRIPE_PUBLISHABLE_KEY":   "✅ set" if os.getenv("STRIPE_PUBLISHABLE_KEY") else "❌ missing",
@@ -88,6 +90,7 @@ async def debug_env():
         "YOUTUBE_COOKIES":          "✅ set" if os.getenv("YOUTUBE_COOKIES") else "❌ missing",
         "DVR_COOKIES_FILE":         os.getenv("DVR_COOKIES_FILE", "❌ missing"),
         "cookies_resolved":         f"✅ {cookies_path}" if cookies_ok else "❌ no valid cookies.txt found",
+        "DATABASE_URL":             "✅ PostgreSQL" if "postgres" in db_url else ("✅ SQLite" if db_url else "❌ missing (using default SQLite)"),
     }
 
 
