@@ -72,6 +72,10 @@ export default function SplashScreen({ onDone }) {
           fontSize: ".85rem", letterSpacing: ".25em", textTransform: "uppercase",
           color: "rgba(255,255,255,0.35)", fontWeight: 500, marginTop: ".3rem",
         }}>Internet DVR</div>
+        <div style={{
+          fontSize: ".78rem", color: "rgba(220,20,60,0.6)", marginTop: ".6rem",
+          fontWeight: 600, letterSpacing: ".08em",
+        }}>नमस्ते 🇳🇵</div>
       </div>
 
       {/* Loading bar */}

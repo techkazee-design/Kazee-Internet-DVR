@@ -2,6 +2,7 @@ import { Routes, Route, Navigate, NavLink } from "react-router-dom";
 import { createContext, useContext, useState } from "react";
 import Sidebar from "./components/Sidebar";
 import SplashScreen from "./components/SplashScreen";
+import NepalAmbient from "./components/NepalAmbient";
 import Dashboard from "./pages/Dashboard";
 import Download from "./pages/Download";
 import SearchHub from "./pages/SearchHub";
@@ -33,6 +34,7 @@ export default function App() {
   return (
     <ErrorBoundary>
       {!splashDone && <SplashScreen onDone={handleSplashDone} />}
+      <NepalAmbient />
 
       <PremiumContext.Provider value={{ isPremium, openPremium: () => setShowPremium(true) }}>
         <div style={{ display: "flex", minHeight: "100vh" }}>
@@ -80,8 +82,19 @@ export default function App() {
               color: "var(--text-muted)", fontSize: ".72rem",
               borderTop: "1px solid var(--border)",
               background: "rgba(5,5,15,0.6)",
+              display: "flex", alignItems: "center", justifyContent: "center", gap: "1rem",
+              flexWrap: "wrap",
             }}>
-              © 2026 Kazee Internet DVR — All rights reserved
+              <span>© 2026 Kazee Internet DVR — All rights reserved</span>
+              <span style={{
+                display: "inline-flex", alignItems: "center", gap: ".35rem",
+                background: "rgba(220,20,60,0.1)", border: "1px solid rgba(220,20,60,0.2)",
+                borderRadius: 20, padding: "2px 10px",
+                color: "rgba(220,20,60,0.8)", fontWeight: 700, fontSize: ".68rem",
+                letterSpacing: ".06em",
+              }}>
+                🇳🇵 Made in Nepal
+              </span>
             </footer>
           </div>
 
