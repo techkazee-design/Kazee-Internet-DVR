@@ -1,5 +1,5 @@
 import { Routes, Route, Navigate, NavLink } from "react-router-dom";
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useState, useEffect, useRef } from "react";
 import Sidebar from "./components/Sidebar";
 import SplashScreen from "./components/SplashScreen";
 import NepalAmbient from "./components/NepalAmbient";
@@ -25,6 +25,29 @@ export default function App() {
   const [splashDone, setSplashDone] = useState(() => {
     try { return !!sessionStorage.getItem(SPLASH_KEY); } catch { return false; }
   });
+
+  // PWA install prompt
+  const deferredPrompt = useRef(null);
+  const [showInstall, setShowInstall] = useState(false);
+
+  useEffect(() => {
+    const handler = (e) => {
+      e.preventDefault();
+      deferredPrompt.current = e;
+      // Show banner after 3 seconds
+      setTimeout(() => setShowInstall(true), 3000);
+    };
+    window.addEventListener("beforeinstallprompt", handler);
+    return () => window.removeEventListener("beforeinstallprompt", handler);
+  }, []);
+
+  async function handleInstall() {
+    if (!deferredPrompt.current) return;
+    deferredPrompt.current.prompt();
+    const { outcome } = await deferredPrompt.current.userChoice;
+    deferredPrompt.current = null;
+    setShowInstall(false);
+  }
 
   function handleSplashDone() {
     try { sessionStorage.setItem(SPLASH_KEY, "1"); } catch {}
@@ -136,6 +159,50 @@ export default function App() {
           )}
         </div>
       </PremiumContext.Provider>
+
+      {/* ── PWA Install Banner ── */}
+      {showInstall && (
+        <div style={{
+          position: "fixed", bottom: 80, left: "50%", transform: "translateX(-50%)",
+          zIndex: 9000, width: "calc(100% - 2rem)", maxWidth: 420,
+          background: "rgba(13,13,30,0.97)",
+          border: "1px solid rgba(124,58,237,0.4)",
+          borderRadius: 18, padding: "1rem 1.2rem",
+          boxShadow: "0 16px 60px rgba(0,0,0,0.6), 0 0 0 1px rgba(124,58,237,0.15)",
+          backdropFilter: "blur(20px)",
+          animation: "modalIn .35s cubic-bezier(.22,1,.36,1) both",
+          display: "flex", alignItems: "center", gap: "1rem",
+        }}>
+          <div style={{
+            width: 48, height: 48, borderRadius: 13, overflow: "hidden", flexShrink: 0,
+            boxShadow: "0 4px 16px rgba(124,58,237,0.4)",
+          }}>
+            <img src="/icon-192.svg" alt="Kazee DVR" style={{ width: "100%", height: "100%" }} />
+          </div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontWeight: 800, fontSize: ".9rem", marginBottom: ".15rem" }}>
+              Install Kazee DVR
+            </div>
+            <div style={{ fontSize: ".75rem", color: "var(--text-muted)", lineHeight: 1.4 }}>
+              Add to home screen for the full app experience 🇳🇵
+            </div>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: ".4rem", flexShrink: 0 }}>
+            <button className="btn-primary"
+              style={{ padding: ".4rem .9rem", fontSize: ".78rem", whiteSpace: "nowrap" }}
+              onClick={handleInstall}>
+              Install
+            </button>
+            <button onClick={() => setShowInstall(false)}
+              style={{
+                background: "none", border: "none", color: "var(--text-muted)",
+                fontSize: ".72rem", cursor: "pointer", textAlign: "center",
+              }}>
+              Not now
+            </button>
+          </div>
+        </div>
+      )}
     </ErrorBoundary>
   );
 }
