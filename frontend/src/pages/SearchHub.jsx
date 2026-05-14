@@ -55,17 +55,23 @@ const QUALITY_OPTIONS = [
   { value: "audio_only", label: "Audio only (MP3)" },
 ];
 
-// ── In-browser preview (official embeds; no server download required) ───────
-function PlayModal({ item, onClose }) {
+// ── In-browser preview ────────────────────────────────────────────────────────
+function PlayModal({ item, onClose, onDownload }) {
   const ytId = item.source === "soundcloud" ? null : getYoutubeVideoId(item);
   const scUrl = item.source === "soundcloud" && item.url ? item.url : null;
+  const [playing, setPlaying] = useState(false);
+
+  // Build embed URL — mute=0 so audio plays, autoplay=1 once user clicks play
+  const embedSrc = ytId
+    ? `https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&rel=0&modestbranding=1&enablejsapi=0`
+    : null;
 
   return (
     <div
       className="modal-backdrop"
       style={{
-        position: "fixed", inset: 0, zIndex: 1000,
-        background: "rgba(0,0,0,0.75)", backdropFilter: "blur(8px)",
+        position: "fixed", inset: 0, zIndex: 1100,
+        background: "rgba(0,0,0,0.88)", backdropFilter: "blur(16px)",
         display: "flex", alignItems: "center", justifyContent: "center",
         padding: "1rem",
       }}
@@ -74,58 +80,186 @@ function PlayModal({ item, onClose }) {
       <div
         className="modal-content"
         style={{
-          background: "#111122", border: "1px solid rgba(255,255,255,0.1)",
-          borderRadius: 18, width: "100%", maxWidth: ytId ? 960 : 520,
-          overflow: "hidden", boxShadow: "0 24px 80px rgba(0,0,0,0.6)",
+          background: "#0d0d1e",
+          border: "1px solid rgba(124,58,237,0.25)",
+          borderRadius: 20, width: "100%",
+          maxWidth: ytId ? 900 : 520,
+          overflow: "hidden",
+          boxShadow: "0 32px 100px rgba(0,0,0,0.8), 0 0 0 1px rgba(124,58,237,0.1)",
         }}
       >
-        <div style={{ padding: "1rem 1.25rem", borderBottom: "1px solid rgba(255,255,255,0.08)", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "1rem" }}>
+        {/* Header */}
+        <div style={{
+          padding: "1rem 1.25rem",
+          borderBottom: "1px solid rgba(255,255,255,0.07)",
+          display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "1rem",
+          background: "rgba(124,58,237,0.06)",
+        }}>
           <div style={{ minWidth: 0 }}>
-            <h3 style={{ fontWeight: 700, fontSize: "1rem", lineHeight: 1.35, margin: 0 }}>{item.title}</h3>
-            {item.uploader && <div style={{ fontSize: ".8rem", color: "var(--text-muted)", marginTop: ".35rem" }}>{item.uploader}</div>}
+            <div style={{ fontSize: ".65rem", color: "var(--text-muted)", letterSpacing: ".1em", textTransform: "uppercase", marginBottom: ".3rem", fontWeight: 600 }}>
+              {item.source === "soundcloud" ? "SoundCloud" : item.source === "music" ? "YouTube Music" : "YouTube"} Preview
+            </div>
+            <h3 style={{ fontWeight: 700, fontSize: ".95rem", lineHeight: 1.35, margin: 0, color: "var(--text)" }}>
+              {item.title}
+            </h3>
+            {item.uploader && (
+              <div style={{ fontSize: ".78rem", color: "var(--text-muted)", marginTop: ".25rem" }}>
+                {item.uploader}
+              </div>
+            )}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
+          <button type="button" onClick={onClose} aria-label="Close"
             style={{
-              flexShrink: 0, width: 36, height: 36, borderRadius: 10,
-              border: "1px solid rgba(255,255,255,0.12)", background: "rgba(255,255,255,0.06)",
+              flexShrink: 0, width: 34, height: 34, borderRadius: 9,
+              border: "1px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.05)",
               color: "var(--text-muted)", fontSize: "1.1rem", cursor: "pointer", lineHeight: 1,
+              transition: "all .15s",
             }}
+            onMouseEnter={e => { e.currentTarget.style.background = "rgba(255,255,255,0.1)"; e.currentTarget.style.color = "#fff"; }}
+            onMouseLeave={e => { e.currentTarget.style.background = "rgba(255,255,255,0.05)"; e.currentTarget.style.color = "var(--text-muted)"; }}
           >×</button>
         </div>
 
+        {/* ── YouTube player ── */}
         {ytId && (
-          <div style={{ position: "relative", width: "100%", aspectRatio: "16/9", background: "#000" }}>
-            <iframe
-              title={item.title}
-              src={`https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&rel=0`}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-              allowFullScreen
-              style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0, display: "block" }}
-            />
+          <div style={{ position: "relative", width: "100%", aspectRatio: "16/9", background: "#000", cursor: "pointer" }}
+            onClick={() => !playing && setPlaying(true)}
+          >
+            {!playing ? (
+              /* Thumbnail + big play button — user must click to start */
+              <>
+                {item.thumbnail && (
+                  <img
+                    src={item.thumbnail}
+                    alt={item.title}
+                    style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", opacity: .85 }}
+                  />
+                )}
+                {/* Dark overlay */}
+                <div style={{
+                  position: "absolute", inset: 0,
+                  background: "linear-gradient(to top, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0.1) 60%)",
+                }} />
+                {/* Play button */}
+                <div style={{
+                  position: "absolute", inset: 0,
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                }}>
+                  <div style={{
+                    width: 72, height: 72, borderRadius: "50%",
+                    background: "linear-gradient(135deg, #7c3aed, #db2777)",
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    boxShadow: "0 8px 40px rgba(124,58,237,0.6), 0 0 0 8px rgba(124,58,237,0.15)",
+                    fontSize: "1.8rem", paddingLeft: "4px",
+                    transition: "transform .2s, box-shadow .2s",
+                    animation: "glowPulse 2.5s ease-in-out infinite",
+                  }}>▶</div>
+                </div>
+                {/* Click to play hint */}
+                <div style={{
+                  position: "absolute", bottom: 14, left: "50%", transform: "translateX(-50%)",
+                  background: "rgba(0,0,0,0.7)", backdropFilter: "blur(8px)",
+                  borderRadius: 20, padding: "5px 14px",
+                  fontSize: ".72rem", color: "rgba(255,255,255,0.8)", fontWeight: 600,
+                  whiteSpace: "nowrap",
+                }}>Click to preview</div>
+              </>
+            ) : (
+              /* Actual YouTube iframe — only loads after user clicks */
+              <iframe
+                key={ytId}
+                title={item.title}
+                src={embedSrc}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowFullScreen
+                style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: "none", display: "block" }}
+              />
+            )}
           </div>
         )}
 
+        {/* ── SoundCloud player ── */}
         {!ytId && scUrl && (
-          <div style={{ padding: "1rem", background: "#0a0a14" }}>
-            <iframe
-              title={item.title}
-              width="100%"
-              height={300}
-              allow="autoplay"
-              src={`https://w.soundcloud.com/player/?url=${encodeURIComponent(scUrl)}&color=%237c3aed&auto_play=true&hide_related=false&show_comments=false&show_user=true&show_reposts=false&show_teaser=false&visual=true`}
-              style={{ display: "block", border: "none", borderRadius: 12 }}
-            />
+          <div style={{ background: "#080814" }}>
+            {!playing ? (
+              /* Thumbnail + play button for SoundCloud too */
+              <div
+                style={{ position: "relative", height: 200, cursor: "pointer", overflow: "hidden" }}
+                onClick={() => setPlaying(true)}
+              >
+                {item.thumbnail ? (
+                  <img src={item.thumbnail} alt={item.title}
+                    style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", opacity: .7 }} />
+                ) : (
+                  <div style={{ width: "100%", height: "100%", background: "linear-gradient(135deg, #ff5500, #ff8800)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "4rem" }}>☁</div>
+                )}
+                <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <div style={{
+                    width: 64, height: 64, borderRadius: "50%",
+                    background: "linear-gradient(135deg, #ff5500, #ff8800)",
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    fontSize: "1.6rem", paddingLeft: "4px",
+                    boxShadow: "0 8px 32px rgba(255,85,0,0.5)",
+                    animation: "glowPulse 2.5s ease-in-out infinite",
+                  }}>▶</div>
+                </div>
+                <div style={{
+                  position: "absolute", bottom: 12, left: "50%", transform: "translateX(-50%)",
+                  background: "rgba(0,0,0,0.7)", backdropFilter: "blur(8px)",
+                  borderRadius: 20, padding: "4px 12px",
+                  fontSize: ".72rem", color: "rgba(255,255,255,0.8)", fontWeight: 600,
+                }}>Click to preview</div>
+              </div>
+            ) : (
+              <iframe
+                key={scUrl}
+                title={item.title}
+                width="100%"
+                height={280}
+                allow="autoplay"
+                src={`https://w.soundcloud.com/player/?url=${encodeURIComponent(scUrl)}&color=%237c3aed&auto_play=true&hide_related=false&show_comments=false&show_user=true&show_reposts=false&show_teaser=false&visual=true`}
+                style={{ display: "block", border: "none" }}
+              />
+            )}
           </div>
         )}
 
+        {/* ── No preview available ── */}
         {!ytId && !scUrl && (
-          <div style={{ padding: "2rem 1.5rem", textAlign: "center", color: "var(--text-muted)", fontSize: ".9rem" }}>
-            Preview is not available for this result. You can still download it if the source supports saving.
+          <div style={{ padding: "2.5rem 1.5rem", textAlign: "center" }}>
+            <div style={{ fontSize: "2.5rem", marginBottom: ".8rem" }}>🎵</div>
+            <div style={{ color: "var(--text-muted)", fontSize: ".9rem" }}>
+              Preview not available for this source.
+            </div>
           </div>
         )}
+
+        {/* ── Action bar ── */}
+        <div style={{
+          padding: "1rem 1.25rem",
+          borderTop: "1px solid rgba(255,255,255,0.07)",
+          display: "flex", gap: ".7rem", alignItems: "center",
+          background: "rgba(0,0,0,0.3)",
+        }}>
+          <button
+            type="button"
+            className="btn-primary"
+            style={{ flex: 1, padding: ".65rem", fontSize: ".88rem" }}
+            onClick={() => { onClose(); onDownload(item); }}
+          >⬇ Download This</button>
+          <button
+            type="button"
+            onClick={onClose}
+            style={{
+              padding: ".65rem 1.2rem", fontSize: ".85rem", fontWeight: 600,
+              background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)",
+              borderRadius: 10, color: "var(--text-muted)", cursor: "pointer",
+              transition: "all .15s",
+            }}
+            onMouseEnter={e => { e.currentTarget.style.background = "rgba(255,255,255,0.1)"; }}
+            onMouseLeave={e => { e.currentTarget.style.background = "rgba(255,255,255,0.06)"; }}
+          >Close</button>
+        </div>
       </div>
     </div>
   );
@@ -606,7 +740,7 @@ export default function SearchHub() {
 
       {/* ── Watch in browser ── */}
       {playItem && (
-        <PlayModal item={playItem} onClose={() => setPlayItem(null)} />
+        <PlayModal item={playItem} onClose={() => setPlayItem(null)} onDownload={openDownload} />
       )}
 
       {/* ── Download modal ── */}
