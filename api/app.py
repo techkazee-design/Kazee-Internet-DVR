@@ -526,19 +526,35 @@ async def tag_recording(
 # ── Serve React frontend ──────────────────────────────────────────────────────
 
 if FRONTEND_DIST.exists():
+    # Serve everything in dist/ as static files (JS, CSS, favicon, etc.)
     app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="assets")
+
+    # Serve favicon and any other root-level static files
+    @app.get("/favicon.svg", include_in_schema=False)
+    async def favicon():
+        f = FRONTEND_DIST / "favicon.svg"
+        return FileResponse(f) if f.exists() else HTTPException(status_code=404)
 
     @app.get("/{full_path:path}", include_in_schema=False)
     async def serve_spa(full_path: str):
         # Never intercept API routes
         if full_path.startswith("api/"):
             raise HTTPException(status_code=404, detail="API route not found")
+        # Serve index.html for all frontend routes (SPA)
         index = FRONTEND_DIST / "index.html"
-        return FileResponse(index) if index.exists() else {"error": "Frontend not built"}
+        if index.exists():
+            return FileResponse(index)
+        return {"error": "Frontend not built", "dist_path": str(FRONTEND_DIST)}
 else:
+    logger.warning("FRONTEND_DIST not found at %s — serving API only", FRONTEND_DIST)
+
     @app.get("/", include_in_schema=False)
     async def no_frontend():
-        return {"message": "API running. Build frontend: cd frontend && npm run build", "docs": "/docs"}
+        return {
+            "message": "API running. Frontend not built.",
+            "dist_expected_at": str(FRONTEND_DIST),
+            "docs": "/docs",
+        }
 
 
 # ── Internal helpers ──────────────────────────────────────────────────────────
