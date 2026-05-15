@@ -131,13 +131,21 @@ def _build_ydl_opts(
         "writeinfojson": False,
         "writethumbnail": False,
         "abort_on_error": False,  # never abort — fall back gracefully
+        # Use android + web as player clients.
+        # android bypasses bot detection without needing cookies for most videos.
+        # web is the fallback for anything android can't handle.
+        "extractor_args": {
+            "youtube": {
+                "player_client": ["android", "web"],
+            }
+        },
     }
 
     # Pass Node.js path so yt-dlp can solve YouTube's JS challenges (n-param + sig)
     if NODE_PATH:
         opts["js_runtimes"] = [("node", NODE_PATH)]
 
-    # Pass cookies if available — bypasses YouTube bot detection on servers
+    # Pass cookies if available — supplements the player client auth
     cookies_path = get_cookies_path()
     if cookies_path:
         opts["cookiefile"] = cookies_path
@@ -220,7 +228,15 @@ def _parse_time(t: str) -> float:
 
 def _base_ydl_opts() -> dict:
     """Minimal yt-dlp options shared by metadata/format extraction calls."""
-    opts: dict = {"quiet": True, "no_warnings": True}
+    opts: dict = {
+        "quiet": True,
+        "no_warnings": True,
+        "extractor_args": {
+            "youtube": {
+                "player_client": ["android", "web"],
+            }
+        },
+    }
     if NODE_PATH:
         opts["js_runtimes"] = [("node", NODE_PATH)]
     cookies_path = get_cookies_path()
