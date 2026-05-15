@@ -71,20 +71,6 @@ def _find_node() -> str | None:
 NODE_PATH = _find_node()
 logger.info("node: %s", NODE_PATH or "NOT FOUND — YouTube JS challenges may fail")
 
-# ── Deno detection (preferred JS runtime for yt-dlp on Railway) ───────────────
-def _find_deno() -> str | None:
-    found = shutil.which("deno")
-    if found:
-        return found
-    # Deno installed via install.sh goes here
-    for candidate in ["/root/.deno/bin/deno", "/home/app/.deno/bin/deno"]:
-        if Path(candidate).exists():
-            return candidate
-    return None
-
-DENO_PATH = _find_deno()
-logger.info("deno: %s", DENO_PATH or "NOT FOUND")
-
 
 # ── Format string builder ─────────────────────────────────────────────────────
 
@@ -145,15 +131,16 @@ def _build_ydl_opts(
         "writeinfojson": False,
         "writethumbnail": False,
         "abort_on_error": False,  # never abort — fall back gracefully
-        # Use android + web clients. Deno (installed in Docker) solves JS challenges.
-        "extractor_args": {"youtube": {"player_client": ["android", "web"]}},
+        # Use mweb client with POT provider — works on server IPs without cookies.
+        # The bgutil POT server runs as a sidecar on port 4416.
+        "extractor_args": {"youtube": {"player_client": ["mweb", "web"]}},
+        # POT provider endpoint (bgutil sidecar running in same container)
+        "extractor_args_pot": {"youtube": {"getpot_bgutil_baseurl": ["http://localhost:4416"]}},
     }
 
     # Pass Node.js path so yt-dlp can solve YouTube's JS challenges (n-param + sig)
     if NODE_PATH:
         opts["js_runtimes"] = [("node", NODE_PATH)]
-    elif DENO_PATH:
-        opts["js_runtimes"] = [("deno", DENO_PATH)]
 
     # Pass cookies if available — supplements the player client auth
     cookies_path = get_cookies_path()
@@ -241,12 +228,11 @@ def _base_ydl_opts() -> dict:
     opts: dict = {
         "quiet": True,
         "no_warnings": True,
-        "extractor_args": {"youtube": {"player_client": ["android", "web"]}},
+        "extractor_args": {"youtube": {"player_client": ["mweb", "web"]}},
+        "extractor_args_pot": {"youtube": {"getpot_bgutil_baseurl": ["http://localhost:4416"]}},
     }
     if NODE_PATH:
         opts["js_runtimes"] = [("node", NODE_PATH)]
-    elif DENO_PATH:
-        opts["js_runtimes"] = [("deno", DENO_PATH)]
     cookies_path = get_cookies_path()
     if cookies_path:
         opts["cookiefile"] = cookies_path
