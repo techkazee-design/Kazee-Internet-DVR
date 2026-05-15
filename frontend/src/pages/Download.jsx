@@ -1,8 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { usePremiumContext } from "../App";
 import { qualityRequiresPremium, bitrateRequiresPremium } from "../hooks/usePremium";
-import CookieManager from "../components/CookieManager";
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const s = {
@@ -61,23 +60,6 @@ export default function Download() {
   const { isPremium, openPremium } = usePremiumContext();
   const navigate = useNavigate();
   const [mode, setMode] = useState("manual"); // "manual" | "ai"
-
-  // Cookie health
-  const [cookieStatus, setCookieStatus] = useState(null);
-  const [showCookieMgr, setShowCookieMgr] = useState(false);
-
-  useEffect(() => {
-    fetch("/api/cookies/status")
-      .then(r => r.json())
-      .then(data => {
-        if (data.status === "ok") {
-          setCookieStatus(data.age_hours > 48 ? "stale" : "ok");
-        } else {
-          setCookieStatus("missing");
-        }
-      })
-      .catch(() => {});
-  }, []);
 
   // URL + format info
   const [url, setUrl]           = useState("");
@@ -245,51 +227,6 @@ export default function Download() {
           Paste a URL, choose your settings, and let Kazee handle the rest.
         </p>
       </div>
-
-      {/* ── Cookie warning banner ── */}
-      {(cookieStatus === "missing" || cookieStatus === "stale") && (
-        <div style={{
-          display: "flex", alignItems: "center", gap: ".9rem",
-          background: cookieStatus === "stale"
-            ? "rgba(249,115,22,0.08)" : "rgba(239,68,68,0.08)",
-          border: `1px solid ${cookieStatus === "stale" ? "rgba(249,115,22,0.3)" : "rgba(239,68,68,0.3)"}`,
-          borderRadius: 12, padding: ".85rem 1.1rem", marginBottom: "1.4rem",
-        }}>
-          <span style={{ fontSize: "1.3rem", flexShrink: 0 }}>
-            {cookieStatus === "stale" ? "⚠️" : "🔒"}
-          </span>
-          <div style={{ flex: 1 }}>
-            <div style={{
-              fontWeight: 700, fontSize: ".85rem",
-              color: cookieStatus === "stale" ? "#fb923c" : "#f87171",
-              marginBottom: ".2rem",
-            }}>
-              {cookieStatus === "stale"
-                ? "YouTube cookies are stale — downloads may fail"
-                : "No YouTube cookies — downloads will likely be blocked"}
-            </div>
-            <div style={{ fontSize: ".78rem", color: "var(--text-muted)" }}>
-              {cookieStatus === "stale"
-                ? "Re-export cookies from your browser and upload them to keep things working."
-                : "Upload a cookies.txt file so Kazee can authenticate with YouTube automatically."}
-            </div>
-          </div>
-          <button
-            onClick={() => setShowCookieMgr(true)}
-            style={{
-              flexShrink: 0, background: cookieStatus === "stale"
-                ? "rgba(249,115,22,0.15)" : "rgba(239,68,68,0.15)",
-              border: `1px solid ${cookieStatus === "stale" ? "rgba(249,115,22,0.4)" : "rgba(239,68,68,0.4)"}`,
-              borderRadius: 8, padding: ".4rem .9rem",
-              color: cookieStatus === "stale" ? "#fb923c" : "#f87171",
-              fontSize: ".78rem", fontWeight: 700, cursor: "pointer",
-              whiteSpace: "nowrap",
-            }}
-          >
-            Fix Now →
-          </button>
-        </div>
-      )}
 
       {/* ── Mode tabs ── */}
       <div style={s.tabRow}>
@@ -566,26 +503,6 @@ export default function Download() {
             )}
           </div>
         </div>
-      )}
-
-      {/* ── Cookie Manager modal ── */}
-      {showCookieMgr && (
-        <CookieManager
-          onClose={() => {
-            setShowCookieMgr(false);
-            // Re-check cookie status after closing
-            fetch("/api/cookies/status")
-              .then(r => r.json())
-              .then(data => {
-                if (data.status === "ok") {
-                  setCookieStatus(data.age_hours > 48 ? "stale" : "ok");
-                } else {
-                  setCookieStatus("missing");
-                }
-              })
-              .catch(() => {});
-          }}
-        />
       )}
     </div>
   );
