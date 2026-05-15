@@ -132,6 +132,14 @@ def _validate(path: Path) -> bool:
             logger.debug("Cookies validation: no data lines in %s", path)
             return False
 
+        # Sanity check — a real YouTube cookie file should have at least 8 cookies
+        if len(data_lines) < 8:
+            logger.warning(
+                "Cookies validation: only %d cookie lines — file looks incomplete, rejecting.",
+                len(data_lines),
+            )
+            return False
+
         now = time.time()
         has_youtube = False
 
