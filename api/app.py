@@ -184,8 +184,9 @@ async def _do_download(
 
 @app.get("/api/debug/fs", include_in_schema=False)
 async def debug_fs():
-    """Temporary debug endpoint — shows filesystem state on Railway."""
+    """Temporary debug endpoint — shows filesystem and yt-dlp state on Railway."""
     import os
+    import yt_dlp
     cwd = os.getcwd()
     dist = FRONTEND_DIST
     return {
@@ -194,6 +195,7 @@ async def debug_fs():
         "frontend_dist_exists": dist.exists(),
         "frontend_dist_files": [str(p) for p in dist.iterdir()] if dist.exists() else [],
         "cwd_contents": os.listdir(cwd),
+        "yt_dlp_version": yt_dlp.version.__version__,
     }
 
 

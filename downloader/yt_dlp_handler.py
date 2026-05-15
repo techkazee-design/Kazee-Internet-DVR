@@ -134,11 +134,8 @@ def _build_ydl_opts(
         # Use android + web as player clients.
         # android bypasses bot detection without needing cookies for most videos.
         # web is the fallback for anything android can't handle.
-        "extractor_args": {
-            "youtube": {
-                "player_client": ["android", "web"],
-            }
-        },
+        # String format works across all yt-dlp versions.
+        "extractor_args": {"youtube": {"player_client": ["android", "web"]}},
     }
 
     # Pass Node.js path so yt-dlp can solve YouTube's JS challenges (n-param + sig)
@@ -231,11 +228,7 @@ def _base_ydl_opts() -> dict:
     opts: dict = {
         "quiet": True,
         "no_warnings": True,
-        "extractor_args": {
-            "youtube": {
-                "player_client": ["android", "web"],
-            }
-        },
+        "extractor_args": {"youtube": {"player_client": ["android", "web"]}},
     }
     if NODE_PATH:
         opts["js_runtimes"] = [("node", NODE_PATH)]
