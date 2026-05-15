@@ -28,6 +28,7 @@ from cookies import get_cookies_path, invalidate_cache as invalidate_cookies_cac
 
 logger = logging.getLogger(__name__)
 FRONTEND_DIST = Path(__file__).parent.parent / "frontend" / "dist"
+logger.info("FRONTEND_DIST = %s  exists=%s", FRONTEND_DIST, FRONTEND_DIST.exists())
 
 # ── In-memory progress store ──────────────────────────────────────────────────
 # Maps job_id → latest progress dict
@@ -180,6 +181,21 @@ async def _do_download(
 
 
 # ── API routes ────────────────────────────────────────────────────────────────
+
+@app.get("/api/debug/fs", include_in_schema=False)
+async def debug_fs():
+    """Temporary debug endpoint — shows filesystem state on Railway."""
+    import os
+    cwd = os.getcwd()
+    dist = FRONTEND_DIST
+    return {
+        "cwd": cwd,
+        "frontend_dist": str(dist),
+        "frontend_dist_exists": dist.exists(),
+        "frontend_dist_files": [str(p) for p in dist.iterdir()] if dist.exists() else [],
+        "cwd_contents": os.listdir(cwd),
+    }
+
 
 @app.get("/api/search")
 async def search_content(

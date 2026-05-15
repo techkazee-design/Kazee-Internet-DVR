@@ -1,14 +1,11 @@
 [phases.setup]
-nixPkgs = ["nodejs_20", "ffmpeg"]
+nixPkgs = ["ffmpeg"]
 
 [phases.install]
-cmds = [
-  "pip install -r requirements.txt",
-  "npm install --prefix frontend"
-]
+cmds = ["pip install -r requirements.txt"]
 
-[phases.build]
-cmds = ["npm run build --prefix frontend"]
+# Frontend is pre-built and committed to git (frontend/dist/).
+# No npm build needed on Railway.
 
 [start]
 cmd = "python main.py"
