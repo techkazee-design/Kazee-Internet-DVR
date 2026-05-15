@@ -1,2 +1,0 @@
-# Railway: use Dockerfile instead of nixpacks auto-detection
-# The Dockerfile installs Node.js, ffmpeg, POT provider, and builds everything.
