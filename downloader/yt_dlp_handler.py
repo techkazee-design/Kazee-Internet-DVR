@@ -131,11 +131,11 @@ def _build_ydl_opts(
         "writeinfojson": False,
         "writethumbnail": False,
         "abort_on_error": False,  # never abort — fall back gracefully
-        # Use android + web as player clients.
-        # android bypasses bot detection without needing cookies for most videos.
-        # web is the fallback for anything android can't handle.
-        # String format works across all yt-dlp versions.
-        "extractor_args": {"youtube": {"player_client": ["android", "web"]}},
+        # Use mweb client with POT provider — works on server IPs without cookies.
+        # The bgutil POT server runs as a sidecar on port 4416.
+        "extractor_args": {"youtube": {"player_client": ["mweb", "web"]}},
+        # POT provider endpoint (bgutil sidecar running in same container)
+        "extractor_args_pot": {"youtube": {"getpot_bgutil_baseurl": ["http://localhost:4416"]}},
     }
 
     # Pass Node.js path so yt-dlp can solve YouTube's JS challenges (n-param + sig)
@@ -228,7 +228,8 @@ def _base_ydl_opts() -> dict:
     opts: dict = {
         "quiet": True,
         "no_warnings": True,
-        "extractor_args": {"youtube": {"player_client": ["android", "web"]}},
+        "extractor_args": {"youtube": {"player_client": ["mweb", "web"]}},
+        "extractor_args_pot": {"youtube": {"getpot_bgutil_baseurl": ["http://localhost:4416"]}},
     }
     if NODE_PATH:
         opts["js_runtimes"] = [("node", NODE_PATH)]

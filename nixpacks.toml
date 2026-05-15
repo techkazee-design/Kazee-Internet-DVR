@@ -1,11 +1,2 @@
-[phases.setup]
-nixPkgs = ["ffmpeg"]
-
-[phases.install]
-cmds = ["pip install -r requirements.txt"]
-
-# Frontend is pre-built and committed to git (frontend/dist/).
-# No npm build needed on Railway.
-
-[start]
-cmd = "python main.py"
+# Railway: use Dockerfile instead of nixpacks auto-detection
+# The Dockerfile installs Node.js, ffmpeg, POT provider, and builds everything.
