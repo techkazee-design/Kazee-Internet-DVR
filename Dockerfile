@@ -1,24 +1,22 @@
-FROM python:3.12-slim
+FROM node:20-slim
 
-# ffmpeg for media processing, Node.js for yt-dlp EJS solver + POT provider
+# Install Python and ffmpeg on top of the Node image
 RUN apt-get update && apt-get install -y \
-    ffmpeg curl \
-    && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
-    && apt-get install -y nodejs \
+    python3 python3-pip python3-venv ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-# Python dependencies
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-
-# bgutil POT provider — generates PO Tokens so YouTube doesn't block server IPs
+# Install bgutil POT provider globally
 RUN npm install -g @brainicism/bgutil-ytdlp-pot-provider
+
+# Install Python deps
+COPY requirements.txt .
+RUN pip3 install --no-cache-dir -r requirements.txt --break-system-packages
 
 COPY . .
 
 EXPOSE 8000
 
-# Start POT server on port 4416 (background), then start the app
-CMD node $(npm root -g)/@brainicism/bgutil-ytdlp-pot-provider/server.js & python main.py
+# Start POT server in background then start app
+CMD node /usr/local/lib/node_modules/@brainicism/bgutil-ytdlp-pot-provider/server.js & python3 main.py
